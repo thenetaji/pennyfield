@@ -10,7 +10,7 @@ import {
   setPalette,
   useTokens,
 } from "@studio/theme";
-import { headerChrome, Text, ToastHost } from "@studio/ui";
+import { headerChrome, plainBack, Text, ToastHost } from "@studio/ui";
 import { type NativeStackNavigationOptions, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { openDatabaseAsync } from "expo-sqlite";
@@ -82,11 +82,14 @@ const subSheet = (
   sheetCornerRadius: 24,
 });
 
-const push = (title: string): NativeStackNavigationOptions => ({
-  title,
-  headerShown: true,
-  headerBackButtonDisplayMode: "minimal",
-});
+const push =
+  (title: string) =>
+  ({ navigation }: { navigation: { canGoBack(): boolean; goBack(): void } }): NativeStackNavigationOptions => ({
+    title,
+    headerShown: true,
+    headerBackButtonDisplayMode: "minimal",
+    ...plainBack(navigation),
+  });
 
 function StartupError({ error }: { error: Error }) {
   useEffect(() => {

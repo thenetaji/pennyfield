@@ -465,12 +465,37 @@ export default function AskScreen() {
     >
       <Stack.Screen
         options={{
+          // One native menu, without iOS 26's glass disc; web and Android get a sheet of the same choices.
+          unstable_headerRightItems: () => [
+            {
+              type: "menu",
+              label: "Chat options",
+              icon: { type: "sfSymbol", name: "ellipsis" },
+              hidesSharedBackground: true,
+              menu: {
+                items: [
+                  { type: "action", label: "New chat", icon: { type: "sfSymbol", name: "square.and.pencil" }, onPress: startNew },
+                  { type: "action", label: "Past chats", icon: { type: "sfSymbol", name: "clock" }, onPress: () => setShowHistory(true) },
+                  ...(key
+                    ? [{ type: "action" as const, label: "Remove Gemini key", icon: { type: "sfSymbol" as const, name: "key" as const }, destructive: true, onPress: keyMenu }]
+                    : []),
+                ],
+              },
+            },
+          ],
           headerRight: () => (
-            <View className="flex-row items-center gap-5 px-1">
-              <HeaderButton icon="clock.arrow.circlepath" label="Past chats" onPress={() => setShowHistory(true)} />
-              <HeaderButton icon="square.and.pencil" label="New chat" onPress={startNew} />
-              {key ? <HeaderButton icon="key" label="Gemini key" onPress={keyMenu} /> : null}
-            </View>
+            <HeaderButton
+              icon="ellipsis"
+              label="Chat options"
+              onPress={() =>
+                Alert.alert("Chat", undefined, [
+                  { text: "New chat", onPress: startNew },
+                  { text: "Past chats", onPress: () => setShowHistory(true) },
+                  ...(key ? [{ text: "Remove Gemini key", style: "destructive" as const, onPress: keyMenu }] : []),
+                  { text: "Cancel", style: "cancel" as const },
+                ])
+              }
+            />
           ),
         }}
       />
