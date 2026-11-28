@@ -1,6 +1,7 @@
 import { TOOL_DECLARATIONS, runTool, type AskLine } from "./tools";
 
-export const GEMINI_MODEL = "gemini-flash-latest";
+/** Tried in order: when one is overloaded or gone, the next answers. */
+export const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
 const MAX_ROUNDS = 6;
 
 type Part = {
@@ -97,6 +98,8 @@ export async function askGemini(
   };
   // Thinking makes Flash several times slower; these lookups don't need it. Dropped if the model refuses the setting.
   let thinking = true;
+  let model = 0;
+  let busyTries = 0;
   const contents: Content[] = [
     ...history.flatMap((t): Content[] => [
       { role: "user", parts: [{ text: t.question }] },
@@ -109,7 +112,7 @@ export async function askGemini(
     let res: Call;
     try {
       res = await post(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELS[model]}:generateContent`,
         key,
         JSON.stringify({
           systemInstruction: { parts: [{ text: instructions(ctx) }] },
@@ -130,6 +133,20 @@ export async function askGemini(
       note("Model doesn't take the thinking setting, asking again without it");
       continue;
     }
+    // Overloaded (503) or a model name Google retired (404): wait a moment, then move to the next model.
+    if ((res.status === 503 || res.status === 404) && model < GEMINI_MODELS.length - 1) {
+      busyTries++;
+      if (res.status === 503 && busyTries === 1) {
+        note(`${GEMINI_MODELS[model]} is busy, waiting 2s`);
+        await new Promise((r) => setTimeout(r, 2000));
+      } else {
+        model++;
+        busyTries = 0;
+        note(`Switching to ${GEMINI_MODELS[model]}`);
+      }
+      round--;
+      continue;
+    }
     if (res.status !== 200) {
       note(`Gemini answered ${res.status}`);
       const message =
@@ -138,7 +155,7 @@ export async function askGemini(
           : res.status === 429
             ? "Gemini's free limit is used up for now. Try again in a minute."
             : res.status >= 500
-              ? "Gemini is having trouble right now. Try again shortly."
+              ? "Gemini is overloaded right now. Try again in a minute."
               : `Gemini answered ${res.status}.`;
       throw new AskError(message, log, res.body.slice(0, 600));
     }

@@ -59,7 +59,8 @@ export function LockGate() {
           if (done) runOnJS(unlock)();
         }),
       );
-    setObscured(AppState.currentState !== "active");
+    // Right after Face ID, iOS still reports "inactive" while its sheet closes; trusting that put the blur back up.
+    setObscured(false);
     // The system prompt toggles AppState (inactive, active) around itself; ignore those events.
     setTimeout(() => {
       authenticating.current = false;
@@ -68,7 +69,10 @@ export function LockGate() {
 
   React.useEffect(() => {
     const subscription = AppState.addEventListener("change", (next) => {
-      if (authenticating.current) return;
+      if (authenticating.current) {
+        if (next === "active") setObscured(false);
+        return;
+      }
       setObscured(next !== "active");
       if (next === "background") {
         backgroundedAt.current ??= Date.now();
