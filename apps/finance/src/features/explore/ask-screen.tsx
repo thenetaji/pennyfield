@@ -5,6 +5,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Linking,
+  Modal,
   Platform,
   ScrollView,
   TextInput,
@@ -21,6 +22,7 @@ import {
 } from "@/data/hooks";
 import { useExploreLines } from "@/data/hooks/useExploreLines";
 import { AskError, askGemini, type AskLogEntry, type AskStep } from "@/lib/ask/gemini";
+import { loadChats, newChat, saveChats, type Chat } from "@/lib/ask/history";
 import { clearGeminiKey, readGeminiKey, saveGeminiKey } from "@/lib/ask/key-store";
 import { ASK_INSTRUCTIONS, askDigest } from "@/lib/explore/ask-digest";
 import { minorDigits } from "@studio/money";
@@ -265,6 +267,85 @@ function KeyCard({ onSave }: { onSave: (key: string) => void }) {
   );
 }
 
+function dayText(ms: number): string {
+  return new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Past chats, newest first: tap to reopen, long-press to delete. */
+function HistorySheet({
+  chats,
+  currentId,
+  onOpen,
+  onDelete,
+  onClose,
+}: {
+  chats: readonly Chat[];
+  currentId: string;
+  onOpen: (id: string) => void;
+  onDelete: (id: string) => void;
+  onClose: () => void;
+}) {
+  const { colors } = useTokens();
+  const saved = chats.filter((c) => c.turns.length > 0);
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View className="flex-1 bg-bg">
+        <View className="flex-row items-center justify-between px-5 pb-2 pt-5">
+          <Text variant="title2">Chats</Text>
+          <Pressable role="button" accessibilityLabel="Close" hitSlop={10} scale={0.95} onPress={onClose}>
+            <Text variant="headline" tone="accent">
+              Done
+            </Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerClassName="gap-2 px-4 pb-10 pt-2">
+          {saved.length === 0 ? (
+            <Text variant="callout" tone="secondary" className="py-10 text-center">
+              No chats yet
+            </Text>
+          ) : (
+            <Text variant="footnote" tone="tertiary" className="px-1 pb-1">
+              Long-press a chat to delete it.
+            </Text>
+          )}
+          {saved.map((chat) => (
+            <Pressable
+              key={chat.id}
+              role="button"
+              scale={0.98}
+              onPress={() => onOpen(chat.id)}
+              onLongPress={() =>
+                Alert.alert("Delete this chat?", chat.turns[0]?.question, [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Delete", style: "destructive", onPress: () => onDelete(chat.id) },
+                ])
+              }
+              className="rounded-2xl bg-surface px-4 py-3.5"
+              style={chat.id === currentId ? { borderWidth: 1, borderColor: colors.border } : undefined}
+            >
+              <Text variant="callout" numberOfLines={1}>
+                {chat.turns[0]?.question}
+              </Text>
+              <Text variant="footnote" tone="secondary" className="mt-0.5">
+                {`${dayText(chat.startedAt)} · ${chat.turns.length} question${chat.turns.length === 1 ? "" : "s"}`}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function HeaderButton({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
+  const { colors } = useTokens();
+  return (
+    <Pressable role="button" accessibilityLabel={label} hitSlop={8} scale={0.9} onPress={onPress}>
+      <SymbolIcon name={icon} size={17} color={colors.text} />
+    </Pressable>
+  );
+}
+
 export default function AskScreen() {
   const { colors } = useTokens();
   const money = useMoneyText();
@@ -276,10 +357,32 @@ export default function AskScreen() {
   const firstEntry = useFirstEntryDay();
   const [key, setKey] = React.useState<string | null>(() => readGeminiKey());
   const [text, setText] = React.useState("");
-  const [turns, setTurns] = React.useState<Turn[]>([]);
+  // The latest chat reopens; a new one starts only when asked for.
+  const [chats, setChats] = React.useState<Chat[]>(() => {
+    const saved = loadChats();
+    return saved.length > 0 ? saved : [newChat()];
+  });
+  const [chatId, setChatId] = React.useState(() => chats[0]!.id);
+  const [showHistory, setShowHistory] = React.useState(false);
+  const turns: Turn[] = chats.find((c) => c.id === chatId)?.turns ?? [];
+  const setTurns = React.useCallback(
+    (update: (all: Turn[]) => Turn[]) =>
+      setChats((all) => all.map((c) => (c.id === chatId ? { ...c, turns: update(c.turns) } : c))),
+    [chatId],
+  );
   const [busy, setBusy] = React.useState(false);
   const [since, setSince] = React.useState<number | null>(null);
   const scroll = React.useRef<ScrollView>(null);
+  React.useEffect(() => {
+    if (!busy) saveChats(chats.map((c) => ({ ...c, turns: c.turns.map(({ status: _s, ...t }: Turn) => t) })));
+  }, [chats, busy]);
+  const startNew = () => {
+    if (busy) return;
+    if (turns.length === 0) return;
+    const fresh = newChat();
+    setChats((all) => [fresh, ...all]);
+    setChatId(fresh.id);
+  };
 
   const updateLast = (patch: (t: Turn) => Turn) =>
     setTurns((all) => all.map((t, i) => (i === all.length - 1 ? patch(t) : t)));
@@ -298,7 +401,8 @@ export default function AskScreen() {
           asked,
           turns
             .filter((t) => t.answer && !t.failed)
-            .map((t) => ({ question: t.question, answer: t.answer! })),
+            .map((t) => ({ question: t.question, answer: t.answer! }))
+            .slice(-10),
           lines,
           {
             today,
@@ -361,21 +465,36 @@ export default function AskScreen() {
     >
       <Stack.Screen
         options={{
-          headerRight: key
-            ? () => (
-                <Pressable
-                  role="button"
-                  accessibilityLabel="Gemini key"
-                  hitSlop={10}
-                  scale={0.9}
-                  onPress={keyMenu}
-                >
-                  <SymbolIcon name="key" size={17} color={colors.text} />
-                </Pressable>
-              )
-            : undefined,
+          headerRight: () => (
+            <View className="flex-row items-center gap-5 px-1">
+              <HeaderButton icon="clock.arrow.circlepath" label="Past chats" onPress={() => setShowHistory(true)} />
+              <HeaderButton icon="square.and.pencil" label="New chat" onPress={startNew} />
+              {key ? <HeaderButton icon="key" label="Gemini key" onPress={keyMenu} /> : null}
+            </View>
+          ),
         }}
       />
+      {showHistory ? (
+        <HistorySheet
+          chats={chats}
+          currentId={chatId}
+          onClose={() => setShowHistory(false)}
+          onOpen={(id) => {
+            if (busy) return;
+            setChatId(id);
+            setShowHistory(false);
+          }}
+          onDelete={(id) => {
+            setChats((all) => {
+              const rest = all.filter((c) => c.id !== id);
+              if (id !== chatId) return rest;
+              const fresh = newChat();
+              setChatId(fresh.id);
+              return [fresh, ...rest];
+            });
+          }}
+        />
+      ) : null}
       <ScrollView
         ref={scroll}
         className="flex-1"
