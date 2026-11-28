@@ -1,4 +1,5 @@
 import { File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
 
 import type { AskLogEntry, AskStep } from "./gemini";
 
@@ -17,6 +18,7 @@ const MAX_CHATS = 30;
 const file = () => new File(Paths.document, "ask-chats.json");
 
 export function loadChats(): Chat[] {
+  if (Platform.OS === "web") return [];
   try {
     const f = file();
     if (!f.exists) return [];
@@ -33,9 +35,14 @@ export function saveChats(chats: readonly Chat[]): void {
     .filter((c) => c.turns.length > 0)
     .sort((a, b) => b.startedAt - a.startedAt)
     .slice(0, MAX_CHATS);
-  const f = file();
-  if (!f.exists) f.create();
-  f.write(JSON.stringify(keep));
+  if (Platform.OS === "web") return;
+  try {
+    const f = file();
+    if (!f.exists) f.create();
+    f.write(JSON.stringify(keep));
+  } catch {
+    // Losing history must never take Ask down with it.
+  }
 }
 
 export const newChat = (): Chat => ({
