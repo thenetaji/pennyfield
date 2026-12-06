@@ -81,6 +81,7 @@ export function InvestmentsPage() {
   const [showClosed, setShowClosed] = React.useState(false);
   const [showAllUpcoming, setShowAllUpcoming] = React.useState(false);
   const [showAllTips, setShowAllTips] = React.useState(false);
+  const [expanded, setExpanded] = React.useState<string | null>(null);
   const insights = useInvestmentInsights();
   const [slab, setSlab] = useSetting("tax_slab_percent");
   const [slabOpen, setSlabOpen] = React.useState(false);
@@ -143,7 +144,7 @@ export function InvestmentsPage() {
     ratedAmount > 0
       ? rated.reduce((sum, s) => sum + s.investment.amount * (s.investment.rate ?? 0), 0) / ratedAmount
       : null;
-  const months = upcomingByMonth(insights.upcoming).slice(0, showAllUpcoming ? 12 : 4);
+  const months = upcomingByMonth(insights.upcoming).slice(0, showAllUpcoming ? 12 : 2);
   const tips = investmentTips({
     investments: open.map((s) => s.investment),
     today,
@@ -231,24 +232,89 @@ export function InvestmentsPage() {
               value={insights.lastBackOn ? monthYear(insights.lastBackOn) : "—"}
             />
           </View>
-          {insights.totalBack > 0 ? (
-            <View
-              className="mt-4 rounded-[14px] px-3.5 py-3"
-              style={{ backgroundColor: colors.fill }}
-            >
-              <Text variant="subhead" tone="secondary">
-                {`You get back ${fmt(insights.totalBack)} in total: your ${fmt(insights.invested)} plus ${fmt(insights.interestToCome)} interest.`}
-              </Text>
-            </View>
-          ) : null}
         </View>
       </HeroWash>
+
+      {open.length > 0 ? (
+        <>
+          <Eyebrow>Holdings</Eyebrow>
+          <Panel>
+            {groupHoldings(open).map((g, i, all) =>
+              g.lots.length === 1 ? (
+                row(g.lots[0]!, i === all.length - 1)
+              ) : (
+                <HoldingGroup
+                  key={g.key}
+                  name={g.name}
+                  lots={g.lots}
+                  last={i === all.length - 1}
+                  expanded={expanded === g.key}
+                  onToggle={() => setExpanded((k) => (k === g.key ? null : g.key))}
+                  toCome={(id) => insights.returns[id]?.interestToCome ?? 0}
+                  fmt={fmt}
+                  onOpen={(id) => router.push({ pathname: "/investments/[id]", params: { id } })}
+                />
+              ),
+            )}
+          </Panel>
+        </>
+      ) : null}
+
+      {months.length > 0 ? (
+        <>
+          <Eyebrow
+            trailing={
+              upcomingByMonth(insights.upcoming).length > 2 ? (
+                <Pressable role="button" hitSlop={10} onPress={() => setShowAllUpcoming((v) => !v)}>
+                  <Text variant="footnote" tone="accent" className="font-semibold">
+                    {showAllUpcoming ? "Less" : "Next 12 months"}
+                  </Text>
+                </Pressable>
+              ) : undefined
+            }
+          >
+            Coming to your bank
+          </Eyebrow>
+          <Panel>
+            {months.map((m, mi) => (
+              <View key={m.key} className={mi > 0 ? "border-t border-border" : ""}>
+                <View className="flex-row items-baseline justify-between px-4 pb-1 pt-3">
+                  <Text variant="footnote" tone="secondary" className="font-semibold uppercase tracking-[1.2px]">
+                    {m.label}
+                  </Text>
+                  <Text variant="footnote" tone="income" numeric className="font-semibold">
+                    {`+${fmt(m.total)}`}
+                  </Text>
+                </View>
+                {m.items.map((p) => (
+                  <View key={`${p.investmentId}${p.dateKey}${p.kind}`} className="flex-row items-center justify-between px-4 py-2">
+                    <View className="flex-1 pr-3">
+                      <Text variant="body" numberOfLines={1}>
+                        {p.name}
+                      </Text>
+                      <Text variant="footnote" tone="secondary">
+                        {[dayMonth(p.dateKey), p.kind === "interest" ? "Interest" : "Your money back", p.count > 1 ? `${p.count} buys` : ""]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    </View>
+                    <Text variant="body" tone="income" numeric className="font-medium">
+                      {`+${fmt(p.amount)}`}
+                    </Text>
+                  </View>
+                ))}
+                <View className="h-2" />
+              </View>
+            ))}
+          </Panel>
+        </>
+      ) : null}
 
       {tips.length > 0 ? (
         <>
           <Eyebrow
             trailing={
-              tips.length > 3 ? (
+              tips.length > 2 ? (
                 <Pressable role="button" hitSlop={10} onPress={() => setShowAllTips((v) => !v)}>
                   <Text variant="footnote" tone="accent" className="font-semibold">
                     {showAllTips ? "Less" : `All ${tips.length}`}
@@ -260,7 +326,7 @@ export function InvestmentsPage() {
             For you
           </Eyebrow>
           <Panel>
-            {(showAllTips ? tips : tips.slice(0, 3)).map((tip, i) => (
+            {(showAllTips ? tips : tips.slice(0, 2)).map((tip, i) => (
               <TipRow key={tip.id} tip={tip} first={i === 0} onPress={() => openTip(tip)} />
             ))}
           </Panel>
@@ -314,54 +380,6 @@ export function InvestmentsPage() {
         </>
       ) : null}
 
-      {months.length > 0 ? (
-        <>
-          <Eyebrow
-            trailing={
-              upcomingByMonth(insights.upcoming).length > 4 ? (
-                <Pressable role="button" hitSlop={10} onPress={() => setShowAllUpcoming((v) => !v)}>
-                  <Text variant="footnote" tone="accent" className="font-semibold">
-                    {showAllUpcoming ? "Less" : "Next 12 months"}
-                  </Text>
-                </Pressable>
-              ) : undefined
-            }
-          >
-            Coming to your bank
-          </Eyebrow>
-          <Panel>
-            {months.map((m, mi) => (
-              <View key={m.key} className={mi > 0 ? "border-t border-border" : ""}>
-                <View className="flex-row items-baseline justify-between px-4 pb-1 pt-3">
-                  <Text variant="footnote" tone="secondary" className="font-semibold uppercase tracking-[1.2px]">
-                    {m.label}
-                  </Text>
-                  <Text variant="footnote" tone="income" numeric className="font-semibold">
-                    {`+${fmt(m.total)}`}
-                  </Text>
-                </View>
-                {m.items.map((p) => (
-                  <View key={`${p.investmentId}${p.dateKey}${p.kind}`} className="flex-row items-center justify-between px-4 py-2">
-                    <View className="flex-1 pr-3">
-                      <Text variant="body" numberOfLines={1}>
-                        {p.name}
-                      </Text>
-                      <Text variant="footnote" tone="secondary">
-                        {`${dayMonth(p.dateKey)} · ${p.kind === "interest" ? "Interest" : "Your money back"}`}
-                      </Text>
-                    </View>
-                    <Text variant="body" tone="income" numeric className="font-medium">
-                      {`+${fmt(p.amount)}`}
-                    </Text>
-                  </View>
-                ))}
-                <View className="h-2" />
-              </View>
-            ))}
-          </Panel>
-        </>
-      ) : null}
-
       {insights.interestByYear.length > 0 ? (
         <>
           <Eyebrow>Interest by year</Eyebrow>
@@ -388,13 +406,6 @@ export function InvestmentsPage() {
               </View>
             ))}
           </Panel>
-        </>
-      ) : null}
-
-      {open.length > 0 ? (
-        <>
-          <Eyebrow>Holdings</Eyebrow>
-          <Panel>{open.map((s, i) => row(s, i === open.length - 1))}</Panel>
         </>
       ) : null}
 
@@ -547,7 +558,7 @@ const dayMonth = (key: string) => {
 
 /** Upcoming payouts grouped by calendar month, soonest first. */
 function upcomingByMonth(upcoming: readonly UpcomingPayout[]) {
-  const out: { key: string; label: string; total: number; items: UpcomingPayout[] }[] = [];
+  const out: { key: string; label: string; total: number; items: (UpcomingPayout & { count: number })[] }[] = [];
   for (const p of upcoming) {
     const key = p.dateKey.slice(0, 7);
     let group = out[out.length - 1];
@@ -557,7 +568,13 @@ function upcomingByMonth(upcoming: readonly UpcomingPayout[]) {
       out.push(group);
     }
     group.total += p.amount;
-    group.items.push(p);
+    const same = group.items.find(
+      (q) => q.name === p.name && q.dateKey === p.dateKey && q.kind === p.kind,
+    );
+    if (same) {
+      same.amount += p.amount;
+      same.count += 1;
+    } else group.items.push({ ...p, count: 1 });
   }
   return out;
 }
@@ -593,5 +610,112 @@ function TipRow({ tip, first, onPress }: { tip: Tip; first: boolean; onPress: ()
     </Pressable>
   ) : (
     body
+  );
+}
+
+/** Buys of the same issuer, e.g. several UGRO series, shown as one holding. */
+function groupHoldings(list: readonly InvestmentSummary[]) {
+  const groups = new Map<string, { key: string; name: string; lots: InvestmentSummary[] }>();
+  for (const s of list) {
+    const inv = s.investment;
+    const name = (inv.issuer || inv.name).trim();
+    const key = `${inv.type}:${name.toLowerCase()}`;
+    const g = groups.get(key) ?? { key, name: inv.name, lots: [] };
+    g.lots.push(s);
+    groups.set(key, g);
+  }
+  for (const g of groups.values())
+    g.lots.sort((a, b) =>
+      (a.investment.maturityDate ?? "9").localeCompare(b.investment.maturityDate ?? "9"),
+    );
+  return [...groups.values()];
+}
+
+function HoldingGroup({
+  name,
+  lots,
+  last,
+  expanded,
+  onToggle,
+  toCome,
+  fmt,
+  onOpen,
+}: {
+  name: string;
+  lots: InvestmentSummary[];
+  last: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+  toCome: (id: string) => number;
+  fmt: (minor: number) => string;
+  onOpen: (id: string) => void;
+}) {
+  const { colors } = useTokens();
+  const first = lots[0]!.investment;
+  const total = lots.reduce((n, s) => n + s.investment.amount, 0);
+  const interest = lots.reduce((n, s) => n + toCome(s.investment.id), 0);
+  const rated = lots.filter((s) => s.investment.rate !== null);
+  const rate = rated.length
+    ? rated.reduce((n, s) => n + s.investment.amount * (s.investment.rate ?? 0), 0) /
+      Math.max(1, rated.reduce((n, s) => n + s.investment.amount, 0))
+    : null;
+  const ends = lots.map((s) => s.investment.maturityDate).filter((d): d is string => !!d);
+  const back =
+    ends.length === 0
+      ? undefined
+      : monthYear(ends[0]!) === monthYear(ends[ends.length - 1]!)
+        ? `back ${monthYear(ends[0]!)}`
+        : `back ${monthYear(ends[0]!)} – ${monthYear(ends[ends.length - 1]!)}`;
+  const sub = [`${lots.length} buys`, rateLabel(rate), back].filter(Boolean).join(" · ");
+  return (
+    <View className={last && !expanded ? "" : "border-b border-border"}>
+      <Pressable role="button" accessibilityLabel={name} accessibilityState={{ expanded }} onPress={onToggle}>
+        <View className="min-h-[64px] flex-row items-center gap-3 px-4 py-3">
+          <TypeTile type={first.type} />
+          <View className="flex-1">
+            <Text variant="headline" numberOfLines={1}>
+              {name}
+            </Text>
+            <Text variant="subhead" tone="secondary" numberOfLines={1}>
+              {sub}
+            </Text>
+          </View>
+          <View className="items-end">
+            <Text variant="headline" numeric>
+              {fmt(total)}
+            </Text>
+            {interest > 0 ? (
+              <Text variant="subhead" tone="income" numeric>
+                {`+${fmt(interest)} interest`}
+              </Text>
+            ) : null}
+          </View>
+          <AppIcon name={expanded ? "chevron.up" : "chevron.down"} size={13} color={colors.textTertiary} />
+        </View>
+      </Pressable>
+      {expanded
+        ? lots.map((s) => {
+            const inv = s.investment;
+            return (
+              <Pressable key={inv.id} role="button" onPress={() => onOpen(inv.id)}>
+                <View className="flex-row items-center gap-3 py-2.5 pl-[68px] pr-4">
+                  <View className="flex-1">
+                    <Text variant="subhead" numberOfLines={1}>
+                      {inv.maturityDate ? `Back ${dateLabel(inv.maturityDate)}` : "Open-ended"}
+                    </Text>
+                    <Text variant="footnote" tone="secondary" numberOfLines={1}>
+                      {[`Bought ${dateLabel(inv.buyDate)}`, rateLabel(inv.rate)].filter(Boolean).join(" · ")}
+                    </Text>
+                  </View>
+                  <Text variant="subhead" numeric>
+                    {fmt(inv.amount)}
+                  </Text>
+                  <AppIcon name="chevron.right" size={12} color={colors.textTertiary} />
+                </View>
+              </Pressable>
+            );
+          })
+        : null}
+    </View>
   );
 }
