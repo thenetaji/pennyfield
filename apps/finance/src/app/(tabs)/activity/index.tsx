@@ -1,7 +1,7 @@
 import { FlashList } from "@shopify/flash-list";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as React from "react";
-import { ScrollView, View, type LayoutChangeEvent } from "react-native";
+import { Alert, ScrollView, View, type LayoutChangeEvent } from "react-native";
 
 import {
   barLeft,
@@ -491,7 +491,13 @@ export default function Activity() {
               <HeaderButton
                 symbol="plus"
                 label="Add investment"
-                onPress={() => router.push("/investments/new")}
+                onPress={() =>
+                  Alert.alert("Add investment", undefined, [
+                    { text: "From a screenshot (AI)", onPress: () => router.push({ pathname: "/explore/ask", params: { attach: "1" } }) },
+                    { text: "Fill in by hand", onPress: () => router.push("/investments/new") },
+                    { text: "Cancel", style: "cancel" },
+                  ])
+                }
               />,
             ),
           }}

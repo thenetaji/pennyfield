@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import * as React from "react";
 import {
   ActivityIndicator,
@@ -436,11 +436,23 @@ export default function AskScreen() {
   };
 
   const attachMenu = () =>
-    Alert.alert("Attach", "Receipts, screenshots, PDF statements, or bond reports (.xlsx).", [
+    Alert.alert("Add with AI", "Pick a receipt, screenshot, PDF statement or bond report (.xlsx). Or close this and just type what to add.", [
       { text: "Photo or screenshot", onPress: () => void attach("photo") },
       { text: "File (PDF, image, Excel)", onPress: () => void attach("file") },
       { text: "Cancel", style: "cancel" },
     ]);
+
+  // Opened from the add form's AI chip: go straight to picking a photo or file.
+  const { attach: attachOnOpen } = useLocalSearchParams<{ attach?: string }>();
+  const askedToAttach = React.useRef(false);
+  React.useEffect(() => {
+    if (attachOnOpen !== "1" || askedToAttach.current) return;
+    askedToAttach.current = true;
+    const t = setTimeout(attachMenu, 450);
+    return () => clearTimeout(t);
+    // attachMenu only reads state at press time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attachOnOpen]);
 
   const ask = async (question: string) => {
     const files = attached;

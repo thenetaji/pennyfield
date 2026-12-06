@@ -287,7 +287,11 @@ function TransactionForm({
           ? category.blue
           : colors.accent;
   const person = people.find((p) => p.id === draft.personId);
-  const draftTags = allTags.filter((t) => draft.tagIds.includes(t.id));
+  // Ask reads the photo or sentence and shows cards to save; the empty form closes first.
+  const fillWithAi = () => {
+    router.back();
+    setTimeout(() => router.push({ pathname: "/explore/ask", params: { attach: "1" } }), 350);
+  };
   const crossCurrency = isTransfer && fromCurrency !== toCurrency;
   const budgets = useBudgets(
     draft.occurredAt ? toDateKey(draft.occurredAt) : todayKey,
@@ -1094,6 +1098,16 @@ function TransactionForm({
                   className="flex-1"
                   contentContainerClassName="items-center gap-2 pl-4 pr-6"
                 >
+                  {mode === "new" ? (
+                    <View>
+                      <FormChip
+                        label="AI"
+                        icon="sparkles"
+                        onPress={fillWithAi}
+                        accessibilityLabel="Fill with AI from a photo, screenshot or a sentence"
+                      />
+                    </View>
+                  ) : null}
                   {isTransfer ? null : (
                     <View>
                       <MenuChip
@@ -1128,21 +1142,6 @@ function TransactionForm({
                       />
                     </View>
                   ) : null}
-                  <View>
-                    <FormChip
-                      label={
-                        draftTags.length === 0
-                          ? "Tags"
-                          : draftTags.length <= 2
-                            ? draftTags.map((t) => t.name).join(", ")
-                            : `${draftTags[0]?.name ?? ""} +${draftTags.length - 1}`
-                      }
-                      icon="tag"
-                      selected={draftTags.length > 0}
-                      onPress={() => router.push("/transaction/tags")}
-                      accessibilityLabel={`Tags, ${draftTags.length === 0 ? "none" : draftTags.map((t) => t.name).join(", ")}`}
-                    />
-                  </View>
                   <View>
                     <FormChip
                       label={dateChipLabel(
@@ -1211,6 +1210,42 @@ function TransactionForm({
               )}
             </View>
             <Hairline />
+
+            {isLend ? null : (
+              <>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerClassName="h-12 items-center gap-2 pl-4 pr-6"
+                  accessibilityLabel="Tags"
+                >
+                  {allTags.map((t) => {
+                    const on = draft.tagIds.includes(t.id);
+                    return (
+                      <FormChip
+                        key={t.id}
+                        label={`#${t.name}`}
+                        selected={on}
+                        onPress={() =>
+                          get().patch({
+                            tagIds: on ? draft.tagIds.filter((id) => id !== t.id) : [...draft.tagIds, t.id],
+                          })
+                        }
+                        accessibilityLabel={`Tag ${t.name}, ${on ? "on" : "off"}`}
+                      />
+                    );
+                  })}
+                  <FormChip
+                    label={allTags.length === 0 ? "Add tags" : "Edit"}
+                    icon={allTags.length === 0 ? "tag" : "plus"}
+                    onPress={() => router.push("/transaction/tags")}
+                    accessibilityLabel="Create or manage tags"
+                  />
+                </ScrollView>
+                <Hairline />
+              </>
+            )}
 
             <Input
               variant="inline"
