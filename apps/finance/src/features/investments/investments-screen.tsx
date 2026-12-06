@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import * as React from "react";
-import { ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 
 import { addMonths, keyToLocalMs, monthShort, parseKey, toDateKey } from "@studio/dates";
 import { formatMoney } from "@studio/money";
@@ -29,7 +29,7 @@ import type { UpcomingPayout } from "@/lib/investments/returns";
 import { investmentTips, type Tip } from "@/lib/investments/tips";
 import type { InvestmentType } from "@/db/schema";
 
-import { useStableImport } from "@/data/hooks/useStableImport";
+import { useRemoveCopies, useStableImport } from "@/data/hooks/useStableImport";
 import { AppIcon } from "@studio/icons";
 import { haptic, useTokens } from "@studio/theme";
 
@@ -52,6 +52,7 @@ const monthYear = (key: string) => {
 export function InvestmentsPage() {
   const router = useRouter();
   const importStable = useStableImport();
+  const removeCopies = useRemoveCopies();
   const runImport = async () => {
     try {
       const books = await pickXlsxWorkbooks();
@@ -67,12 +68,26 @@ export function InvestmentsPage() {
         result.create ? `${result.create} added` : "",
         result.update ? `${result.update} updated` : "",
       ].filter(Boolean);
+      if (result.noMaturity > 0) parts.push(`${result.noMaturity} without a maturity date: also pick the Holdings and Upcoming Cashflow reports`);
       showToast({ message: parts.join(", "), haptic: false });
+      if (result.copies.length > 0) {
+        const names = result.copies.map((c) => `${c.name} ${fmtImport(c.amount)}`).join("\n");
+        Alert.alert(
+          "Remove hand-added copies?",
+          `These look like the bonds you just imported:\n\n${names}\n\nThe imported ones keep the account the money came from.`,
+          [
+            { text: "Keep", style: "cancel" },
+            { text: "Remove", style: "destructive", onPress: () => removeCopies(result.copies.map((c) => c.id)) },
+          ],
+        );
+      }
     } catch {
       showToast({ message: "Could not read those files", haptic: "warning" });
     }
   };
   const money = useMoneyContext();
+  const fmtImport = (minor: number) =>
+    formatMoney(minor, list[0]?.investment.currency ?? "INR", { locale: money.locale, sign: "none", decimals: 0 });
   const today = useTodayKey();
   const list = useInvestments();
   const years = useTaxYears();
