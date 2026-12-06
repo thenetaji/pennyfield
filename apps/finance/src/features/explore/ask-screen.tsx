@@ -14,14 +14,18 @@ import {
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import {
+  useAccounts,
   useCategories,
+  usePeople,
   useFirstEntryDay,
   useSetting,
   useTodayKey,
   useYearStart,
 } from "@/data/hooks";
 import { useExploreLines } from "@/data/hooks/useExploreLines";
-import { AskError, askGemini, type AskLogEntry, type AskStep } from "@/lib/ask/gemini";
+import { useStableImport } from "@/data/hooks/useStableImport";
+import type { ProposalItem } from "@/lib/ask/actions";
+import { AskError, askGemini, type AskAttachment, type AskLogEntry, type AskStep } from "@/lib/ask/gemini";
 import { loadChats, newChat, saveChats, type Chat } from "@/lib/ask/history";
 import { clearGeminiKey, readGeminiKey, saveGeminiKey } from "@/lib/ask/key-store";
 import { ASK_INSTRUCTIONS, askDigest } from "@/lib/explore/ask-digest";
@@ -30,9 +34,12 @@ import { haptic, useTokens } from "@studio/theme";
 import { Card, Pressable, SymbolIcon, Text } from "@studio/ui";
 
 import { aiRespond } from "../../../modules/finance-ai";
+import { pickFile, pickPhoto, type Picked } from "./ask-attach";
+import { ProposalCards } from "./ask-cards";
 import { useMoneyText } from "./shared";
 
 const SUGGESTIONS = [
+  "Add 450 Swiggy yesterday",
   "What did I spend most on last month?",
   "When did my income cross 20L this FY?",
   "Biggest purchases this year?",
@@ -47,6 +54,8 @@ type Turn = {
   status?: string;
   log?: AskLogEntry[];
   detail?: string;
+  proposals?: ProposalItem[];
+  files?: string[];
 };
 
 /** Seconds since `since`, ticking while the answer is on its way. */
@@ -355,6 +364,10 @@ export default function AskScreen() {
   const yearStart = useYearStart();
   const categories = useCategories();
   const firstEntry = useFirstEntryDay();
+  const accounts = useAccounts();
+  const people = usePeople();
+  const importReports = useStableImport();
+  const [attached, setAttached] = React.useState<AskAttachment[]>([]);
   const [key, setKey] = React.useState<string | null>(() => readGeminiKey());
   const [text, setText] = React.useState("");
   // The latest chat reopens; a new one starts only when asked for.
@@ -387,13 +400,59 @@ export default function AskScreen() {
   const updateLast = (patch: (t: Turn) => Turn) =>
     setTurns((all) => all.map((t, i) => (i === all.length - 1 ? patch(t) : t)));
 
+  const attach = async (from: "photo" | "file") => {
+    let picked: Picked | null;
+    try {
+      picked = from === "photo" ? await pickPhoto() : await pickFile();
+    } catch (e) {
+      Alert.alert("Couldn't open that file", e instanceof Error ? e.message : undefined);
+      return;
+    }
+    if (!picked) return;
+    if (picked.kind === "media") {
+      setAttached((all) => [...all, picked.attachment].slice(-4));
+      return;
+    }
+    // Bond reports go through the importer on the phone; nothing is sent to Gemini.
+    const result = importReports([picked.sheets]);
+    const parts = [
+      result.create ? `${result.create} added` : "",
+      result.update ? `${result.update} updated` : "",
+      result.noMaturity ? `${result.noMaturity} still need the holdings report for a maturity date` : "",
+      result.copies.length ? `${result.copies.length} hand-added copies left; remove them from Investments` : "",
+    ].filter(Boolean);
+    setTurns((all) => [
+      ...all,
+      {
+        question: `Import ${picked.name}`,
+        files: [picked.name],
+        answer: parts.length ? `Bonds: ${parts.join(", ")}.` : "No bonds found in that file. It reads Stable Bonds and Wint Wealth reports.",
+        failed: parts.length === 0,
+        steps: [],
+      },
+    ]);
+  };
+
+  const attachMenu = () =>
+    Alert.alert("Attach", "Receipts, screenshots, PDF statements, or bond reports (.xlsx).", [
+      { text: "Photo or screenshot", onPress: () => void attach("photo") },
+      { text: "File (PDF, image, Excel)", onPress: () => void attach("file") },
+      { text: "Cancel", style: "cancel" },
+    ]);
+
   const ask = async (question: string) => {
-    const asked = question.trim();
+    const files = attached;
+    const asked = question.trim() || (files.length ? "Add what's in this." : "");
     if (!asked || busy) return;
+    if (files.length && !key) {
+      Alert.alert("Needs a Gemini key", "Reading photos and PDFs needs Gemini. Add a key above.");
+      return;
+    }
     setText("");
+    setAttached([]);
     setBusy(true);
     setSince(Date.now());
-    setTurns((all) => [...all, { question: asked, answer: null, steps: [] }]);
+    setTurns((all) => [...all, { question: asked, answer: null, steps: [], files: files.map((f) => f.name) }]);
     if (key) {
       try {
         const result = await askGemini(
@@ -410,12 +469,20 @@ export default function AskScreen() {
             currency,
             yearStart,
             categories: [...new Set(categories.map((c) => c.name))],
+            accounts: accounts.map((a) => a.name),
+            people: people.map((p) => p.name),
             firstEntry,
           },
           (step) => updateLast((t) => ({ ...t, steps: [...t.steps, step] })),
           (status) => updateLast((t) => ({ ...t, status })),
+          files,
         );
-        updateLast((t) => ({ ...t, answer: result.text, log: result.log }));
+        updateLast((t) => ({
+          ...t,
+          answer: result.text,
+          log: result.log,
+          proposals: result.proposals.map((proposal) => ({ proposal, state: "pending" as const })),
+        }));
       } catch (e) {
         updateLast((t) => ({
           ...t,
@@ -572,6 +639,11 @@ export default function AskScreen() {
               <Text variant="body">
                 {turn.question}
               </Text>
+              {turn.files?.length ? (
+                <Text variant="footnote" tone="secondary" numberOfLines={2}>
+                  {`📎 ${turn.files.join(", ")}`}
+                </Text>
+              ) : null}
             </View>
             <View className="gap-2.5 pr-6">
               {turn.answer === null ? (
@@ -581,6 +653,12 @@ export default function AskScreen() {
                   {turn.answer}
                 </Text>
               )}
+              {turn.proposals?.length ? (
+                <ProposalCards
+                  items={turn.proposals}
+                  onChange={(next) => setTurns((all) => all.map((t, j) => (j === i ? { ...t, proposals: next } : t)))}
+                />
+              ) : null}
               {turn.failed && i === turns.length - 1 ? (
                 <Pressable
                   role="button"
@@ -605,15 +683,45 @@ export default function AskScreen() {
         ))}
       </ScrollView>
       <View className="px-4 pb-6 pt-2">
+        {attached.length ? (
+          <View className="mb-2 flex-row flex-wrap gap-2">
+            {attached.map((a, i) => (
+              <Pressable
+                key={`${a.name}${i}`}
+                role="button"
+                accessibilityLabel={`Remove ${a.name}`}
+                onPress={() => setAttached((all) => all.filter((_, j) => j !== i))}
+                className="flex-row items-center gap-1.5 rounded-full bg-fill px-3 py-1.5"
+              >
+                <SymbolIcon name={a.mimeType === "application/pdf" ? "doc" : "photo"} size={12} color={colors.text} />
+                <Text variant="footnote" numberOfLines={1} style={{ maxWidth: 160 }}>
+                  {a.name}
+                </Text>
+                <SymbolIcon name="xmark" size={10} color={colors.textTertiary} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View
-          className="flex-row items-center gap-2 rounded-full bg-surface pl-4 pr-1.5"
+          className="flex-row items-center gap-2 rounded-full bg-surface pl-1.5 pr-1.5"
           style={{ minHeight: 48, borderWidth: 1, borderColor: colors.border }}
         >
+          <Pressable
+            role="button"
+            accessibilityLabel="Attach"
+            hitSlop={6}
+            scale={0.9}
+            disabled={busy}
+            onPress={attachMenu}
+            className="h-9 w-9 items-center justify-center rounded-full"
+          >
+            <SymbolIcon name="paperclip" size={17} color={colors.textSecondary} />
+          </Pressable>
           <TextInput
             value={text}
             onChangeText={setText}
             onSubmitEditing={() => void ask(text)}
-            placeholder="Ask about your money"
+            placeholder={attached.length ? "Say what to do, or just send" : "Ask, or say what to add"}
             placeholderTextColor={colors.textTertiary}
             returnKeyType="send"
             accessibilityLabel="Ask about your money"
@@ -623,11 +731,11 @@ export default function AskScreen() {
           <Pressable
             role="button"
             accessibilityLabel="Send"
-            disabled={!text.trim() || busy}
+            disabled={(!text.trim() && !attached.length) || busy}
             scale={0.92}
             onPress={() => void ask(text)}
             className="h-9 w-9 items-center justify-center rounded-full"
-            style={{ backgroundColor: colors.accent, opacity: !text.trim() || busy ? 0.35 : 1 }}
+            style={{ backgroundColor: colors.accent, opacity: (!text.trim() && !attached.length) || busy ? 0.35 : 1 }}
           >
             <SymbolIcon name="arrow.up" size={15} color={colors.bg} weight="bold" />
           </Pressable>

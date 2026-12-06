@@ -100,6 +100,7 @@ export function runTool(
   );
   const sum = (ls: readonly AskLine[]) => ls.reduce((t, l) => t + l.amount, 0);
   const row = (l: AskLine) => ({
+    id: l.id,
     date: l.dateKey,
     title: l.title || "(no title)",
     category: l.categoryName,

@@ -1,6 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 
+import type { ProposalItem } from "./actions";
 import type { AskLogEntry, AskStep } from "./gemini";
 
 export type SavedTurn = {
@@ -10,6 +11,9 @@ export type SavedTurn = {
   failed?: boolean;
   log?: AskLogEntry[];
   detail?: string;
+  proposals?: ProposalItem[];
+  /** Names of files sent with the question; the files themselves are not kept. */
+  files?: string[];
 };
 export type Chat = { id: string; startedAt: number; turns: SavedTurn[] };
 

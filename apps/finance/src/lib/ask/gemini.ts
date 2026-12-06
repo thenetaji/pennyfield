@@ -1,11 +1,16 @@
+import { ACTION_DECLARATIONS, isActionTool, readProposals, type Proposal } from "./actions";
 import { TOOL_DECLARATIONS, runTool, type AskLine } from "./tools";
 
-/** Tried in order: when one is overloaded or gone, the next answers. */
-export const GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"];
+/**
+ * Tried in order; each model has its own free daily quota. Flash-Lite leads because its free tier
+ * allows about 500 requests a day against Flash's 20, and a question takes two to four requests.
+ */
+export const GEMINI_MODELS = ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
 const MAX_ROUNDS = 6;
 
 type Part = {
   text?: string;
+  inlineData?: { mimeType: string; data: string };
   functionCall?: { name: string; args?: Record<string, unknown> };
   functionResponse?: { name: string; response: unknown };
 };
@@ -18,8 +23,13 @@ export type AskContext = {
   /** First month of the financial year, 4 for April. */
   yearStart: number;
   categories: readonly string[];
+  accounts: readonly string[];
+  people: readonly string[];
   firstEntry: string | null;
 };
+
+/** A photo, screenshot or PDF sent with the question. */
+export type AskAttachment = { mimeType: string; base64: string; name: string };
 
 const fyLine = (start: number) => {
   if (start === 1) return "Years are calendar years.";
@@ -33,13 +43,15 @@ const instructions = (c: AskContext) =>
   `You answer questions about the user's own money in a personal finance app. Today is ${c.today}. Amounts are in ${c.currency}; write Indian style (₹1,20,000, 20L, 1.2 Cr).
 ${fyLine(c.yearStart)}
 Entries start on ${c.firstEntry ?? "no date yet"}. Categories: ${c.categories.join(", ")}.
+Accounts: ${c.accounts.join(", ") || "none"}. People: ${c.people.join(", ") || "none"}.
 Always get numbers from the tools; never add up or guess yourself. Call as many tools as you need.
-Answer in one to three short plain sentences with the exact numbers and dates. No advice unless asked.`;
+When the user asks to add, change or delete something, or sends a receipt, screenshot or statement, call the propose_ tools. They only show cards; the user saves each one. Use category, account and person names exactly from the lists above. Before an edit or delete, find the entry's id with the entries tool. For a statement, propose every line; skip transfers between the user's own accounts.
+Answer in one to three short plain sentences with the exact numbers and dates. After proposing, say briefly what the cards hold. No advice unless asked.`;
 
 export type AskStep = { name: string; args: Record<string, unknown>; result: unknown };
 /** What happened and when, in ms since the question was sent: shown under "Details". */
 export type AskLogEntry = { ms: number; text: string };
-export type AskAnswer = { text: string; steps: AskStep[]; log: AskLogEntry[] };
+export type AskAnswer = { text: string; steps: AskStep[]; log: AskLogEntry[]; proposals: Proposal[] };
 
 /** Carries the log out with the failure so the screen can show what went wrong where. */
 export class AskError extends Error {
@@ -52,7 +64,8 @@ export class AskError extends Error {
   }
 }
 
-const TIMEOUT_MS = 40_000;
+// Long enough for Gemini to read a multi-page statement.
+const TIMEOUT_MS = 90_000;
 
 type Call = { status: number; body: string };
 
@@ -88,8 +101,10 @@ export async function askGemini(
   ctx: AskContext,
   onStep?: (step: AskStep) => void,
   onStatus?: (text: string) => void,
+  attachments: readonly AskAttachment[] = [],
 ): Promise<AskAnswer> {
   const steps: AskStep[] = [];
+  const proposals: Proposal[] = [];
   const log: AskLogEntry[] = [];
   const started = Date.now();
   const note = (text: string) => {
@@ -105,7 +120,13 @@ export async function askGemini(
       { role: "user", parts: [{ text: t.question }] },
       { role: "model", parts: [{ text: t.answer }] },
     ]),
-    { role: "user", parts: [{ text: question }] },
+    {
+      role: "user",
+      parts: [
+        ...attachments.map((a) => ({ inlineData: { mimeType: a.mimeType, data: a.base64 } })),
+        { text: question },
+      ],
+    },
   ];
   for (let round = 0; round < MAX_ROUNDS; round++) {
     note(round === 0 ? "Asking Gemini" : `Sending ${steps.length} lookup result${steps.length === 1 ? "" : "s"} back to Gemini`);
@@ -116,7 +137,7 @@ export async function askGemini(
         key,
         JSON.stringify({
           systemInstruction: { parts: [{ text: instructions(ctx) }] },
-          tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+          tools: [{ functionDeclarations: [...TOOL_DECLARATIONS, ...ACTION_DECLARATIONS] }],
           contents,
           ...(thinking ? { generationConfig: { thinkingConfig: { thinkingBudget: 0 } } } : {}),
         }),
@@ -133,10 +154,15 @@ export async function askGemini(
       note("Model doesn't take the thinking setting, asking again without it");
       continue;
     }
-    // Overloaded (503) or a model name Google retired (404): wait a moment, then move to the next model.
-    if ((res.status === 503 || res.status === 404) && model < GEMINI_MODELS.length - 1) {
+    // Overloaded (503), out of free quota (429) or a model name Google retired (404): move to the next model.
+    const unsupported = res.status === 400 && !/API key/i.test(res.body) && /model|not supported|not found|unknown name/i.test(res.body);
+    if ((res.status === 503 || res.status === 404 || res.status === 429 || unsupported) && model < GEMINI_MODELS.length - 1) {
       busyTries++;
-      if (res.status === 503 && busyTries === 1) {
+      if (res.status === 429 || unsupported) {
+        model++;
+        busyTries = 0;
+        note(`${unsupported ? "Model refused the request" : "Free quota used up"}, switching to ${GEMINI_MODELS[model]}`);
+      } else if (res.status === 503 && busyTries === 1) {
         note(`${GEMINI_MODELS[model]} is busy, waiting 2s`);
         await new Promise((r) => setTimeout(r, 2000));
       } else {
@@ -164,16 +190,25 @@ export async function askGemini(
     const parts = data.candidates?.[0]?.content?.parts ?? [];
     const calls = parts.filter((p) => p.functionCall);
     if (calls.length === 0)
-      return { text: parts.map((p) => p.text ?? "").join("").trim() || "No answer came back.", steps, log };
+      return {
+        text: parts.map((p) => p.text ?? "").join("").trim() || (proposals.length ? "Check the cards below." : "No answer came back."),
+        steps,
+        log,
+        proposals,
+      };
     contents.push({ role: "model", parts });
     contents.push({
       role: "user",
       parts: calls.map((p) => {
-        const step = {
-          name: p.functionCall!.name,
-          args: p.functionCall!.args ?? {},
-          result: runTool(p.functionCall!.name, p.functionCall!.args ?? {}, lines, ctx),
-        };
+        const name = p.functionCall!.name;
+        const args = p.functionCall!.args ?? {};
+        let result: unknown;
+        if (isActionTool(name)) {
+          const found = readProposals(name, args, ctx.today);
+          proposals.push(...found);
+          result = { shownToUser: found.length, note: "Shown as cards; the user saves them. Do not propose them again." };
+        } else result = runTool(name, args, lines, ctx);
+        const step = { name, args, result };
         steps.push(step);
         note(`Looked up: ${step.name}`);
         onStep?.(step);
@@ -181,5 +216,5 @@ export async function askGemini(
       }),
     });
   }
-  return { text: "That needed too many steps. Try asking it more simply.", steps, log };
+  return { text: proposals.length ? "Check the cards below." : "That needed too many steps. Try asking it more simply.", steps, log, proposals };
 }

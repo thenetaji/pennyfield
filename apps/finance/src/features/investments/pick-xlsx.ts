@@ -20,12 +20,17 @@ export async function pickXlsxWorkbooks(): Promise<string[][][][] | null> {
     const bytes = asset.file
       ? new Uint8Array(await asset.file.arrayBuffer())
       : await new File(asset.uri).bytes();
-    const entries = unzipSync(bytes, {
-      filter: (f) => f.name === "xl/sharedStrings.xml" || f.name.startsWith("xl/worksheets/sheet"),
-    });
-    const files: Record<string, string> = {};
-    for (const [name, data] of Object.entries(entries)) files[name] = strFromU8(data);
-    books.push(readXlsxRows(files));
+    books.push(xlsxSheets(bytes));
   }
   return books;
+}
+
+/** A workbook's sheets as rows of strings. */
+export function xlsxSheets(bytes: Uint8Array): string[][][] {
+  const entries = unzipSync(bytes, {
+    filter: (f) => f.name === "xl/sharedStrings.xml" || f.name.startsWith("xl/worksheets/sheet"),
+  });
+  const files: Record<string, string> = {};
+  for (const [name, data] of Object.entries(entries)) files[name] = strFromU8(data);
+  return readXlsxRows(files);
 }
