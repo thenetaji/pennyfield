@@ -59,7 +59,7 @@ export function InvestmentsPage() {
       const result = importStable(books);
       const done = result.create + result.update;
       if (done === 0) {
-        showToast({ message: "No bonds found. Pick the Investment and Upcoming Cashflow reports.", haptic: "warning" });
+        showToast({ message: "No bonds found. Pick the Stable Bonds reports or the Wint Wealth master report.", haptic: "warning" });
         return;
       }
       haptic("success");
@@ -109,7 +109,7 @@ export function InvestmentsPage() {
             Add investment
           </Button>
           <Button size="lg" variant="secondary" onPress={() => void runImport()}>
-            Import Stable Bonds reports
+            Import bond reports
           </Button>
         </View>
       </View>
@@ -445,7 +445,7 @@ export function InvestmentsPage() {
           onPress={() => setSlabOpen(true)}
         />
         <ListRow
-          label="Import Stable Bonds reports"
+          label="Import bond reports"
           chevron
           onPress={() => void runImport()}
         />

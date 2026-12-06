@@ -13,6 +13,7 @@ export interface StablePayout {
 
 export interface StableBond {
   isin: string;
+  platform: string;
   name: string;
   issuer: string;
   buyDate?: DateKey;
@@ -27,10 +28,37 @@ export interface StableBond {
   accrued?: number;
   maturityDate?: DateKey;
   sellDate?: DateKey;
+  /** The platform's stated interest frequency, when it gives one. */
+  frequency?: InvestmentPayoutSchedule;
   payouts: StablePayout[];
 }
 
+const FREQUENCIES: Record<string, InvestmentPayoutSchedule> = {
+  monthly: "monthly",
+  quarterly: "quarterly",
+  "half yearly": "half_yearly",
+  "semi annually": "half_yearly",
+  yearly: "yearly",
+  annually: "yearly",
+  "at maturity": "at_maturity",
+};
+
+/** Drops repeats of the same payout, from overlapping or twice-picked reports. */
+function uniquePayouts(payouts: StablePayout[]): StablePayout[] {
+  const seen = new Set<string>();
+  return payouts
+    .filter((p) => p.gross > 0)
+    .filter((p) => {
+      const id = `${p.dateKey}|${p.kind}|${p.gross}`;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
+    .sort((x, y) => x.dateKey.localeCompare(y.dateKey) || x.kind.localeCompare(y.kind));
+}
+
 export const STABLE_PLATFORM = "Stable Bonds";
+export const WINT_PLATFORM = "Wint Wealth";
 
 const MONTHS = [
   "jan", "feb", "mar", "apr", "may", "jun",
@@ -54,6 +82,8 @@ export function parseStableDate(cell: string | undefined): DateKey | null {
       .toISOString()
       .slice(0, 10) as DateKey;
   }
+  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+  if (dmy) return `${dmy[3]}-${pad(Number(dmy[2]))}-${pad(Number(dmy[1]))}` as DateKey;
   const iso = /^(\d{4}-\d{2}-\d{2})/.exec(text);
   return iso ? (iso[1] as DateKey) : null;
 }
@@ -98,12 +128,116 @@ function table(rows: string[][], first: string, also: string) {
   return { cols: columns(rows[at]), body: rows.slice(at + 1) };
 }
 
+/** Stable Bonds and Wint Wealth reports, in any mix of workbooks. */
+export function parseBondReports(sheets: string[][][][]): StableBond[] {
+  const wint = sheets.filter(isWint);
+  const stable = sheets.filter((b) => !isWint(b));
+  return [...parseStableReports(stable), ...parseWintReport(wint)];
+}
+
+const isWint = (book: string[][][]) =>
+  book.some((rows) => rows.slice(0, 2).some((r) => r.some((c) => lower(c).includes("wint wealth"))));
+
+/** Wint's master report: one workbook with investment, cashflow and holding sheets. */
+export function parseWintReport(books: string[][][][]): StableBond[] {
+  const bonds = new Map<string, StableBond>();
+  const bondFor = (isin: string, name: string) => {
+    let bond = bonds.get(isin);
+    if (!bond) {
+      bond = { isin, platform: WINT_PLATFORM, name, issuer: name, payouts: [] };
+      bonds.set(isin, bond);
+    }
+    return bond;
+  };
+  const isinOf = (row: string[], cols: Map<string, number>) => {
+    const isin = (cellAt(row, cols, "isin") ?? "").trim().toUpperCase();
+    return /^IN[A-Z0-9]{10}$/.test(isin) ? isin : "";
+  };
+  const seenBuys = new Set<string>();
+  for (const book of books)
+    for (const rows of book) {
+      const buys = table(rows, "bond name", "date of investment");
+      if (buys) {
+        for (const row of buys.body) {
+          const isin = isinOf(row, buys.cols);
+          const date = parseStableDate(cellAt(row, buys.cols, "date of investment"));
+          if (!isin || !date) continue;
+          const units = num(cellAt(row, buys.cols, "no. of units"));
+          const invested = num(cellAt(row, buys.cols, "invested amount"));
+          // The same buy can sit in two downloaded reports.
+          const id = `${isin}|${date}|${units}|${invested}`;
+          if (seenBuys.has(id)) continue;
+          seenBuys.add(id);
+          const bond = bondFor(isin, clean(cellAt(row, buys.cols, "bond name")) || isin);
+          bond.buyDate = bond.buyDate && bond.buyDate < date ? bond.buyDate : date;
+          if (units !== undefined) bond.units = (bond.units ?? 0) + units;
+          if (invested !== undefined) bond.invested = (bond.invested ?? 0) + invested;
+          const face = num(cellAt(row, buys.cols, "face value"));
+          if (face !== undefined && units) bond.faceValue = face / units;
+          if (invested !== undefined && units) bond.price = (bond.invested ?? 0) / (bond.units ?? 1);
+          bond.ytm = num((cellAt(row, buys.cols, "xirr") ?? "").replace("%", "")) ?? bond.ytm;
+          const maturity = parseStableDate(cellAt(row, buys.cols, "maturity date"));
+          if (maturity) bond.maturityDate = maturity;
+          bond.frequency =
+            FREQUENCIES[lower(cellAt(row, buys.cols, "frequency of interest payment")).replace(/-/g, " ")] ??
+            bond.frequency;
+        }
+        continue;
+      }
+      const flows = table(rows, "name of bond", "transactiontype");
+      if (flows) {
+        for (const row of flows.body) {
+          const isin = isinOf(row, flows.cols);
+          const date = parseStableDate(cellAt(row, flows.cols, "date"));
+          if (!isin || !date) continue;
+          const bond = bondFor(isin, clean(cellAt(row, flows.cols, "name of bond")) || isin);
+          const type = lower(cellAt(row, flows.cols, "transactiontype"));
+          const principal = num(cellAt(row, flows.cols, "principal repaid")) ?? 0;
+          const interest = num(cellAt(row, flows.cols, "interest paid (before tds deduction)")) ?? 0;
+          const tds = num(cellAt(row, flows.cols, "tds")) ?? 0;
+          const sell = num(cellAt(row, flows.cols, "sell value")) ?? 0;
+          if (type.includes("sell") && sell > 0) {
+            bond.sellDate = date;
+            bond.payouts.push({ dateKey: date, kind: "principal", gross: sell, tds: 0, net: sell });
+          }
+          if (interest > 0)
+            bond.payouts.push({ dateKey: date, kind: "interest", gross: interest, tds, net: interest - tds });
+          if (principal > 0)
+            bond.payouts.push({ dateKey: date, kind: "principal", gross: principal, tds: 0, net: principal });
+        }
+        continue;
+      }
+      const held = table(rows, "name of bond", "ytm");
+      if (held) {
+        for (const row of held.body) {
+          const isin = isinOf(row, held.cols);
+          if (!isin) continue;
+          const bond = bondFor(isin, clean(cellAt(row, held.cols, "name of bond")) || isin);
+          bond.ytm = bond.ytm ?? num(cellAt(row, held.cols, "ytm"));
+          bond.units = bond.units ?? num(cellAt(row, held.cols, "units"));
+          bond.invested = bond.invested ?? num(cellAt(row, held.cols, "total invested"));
+          // Holding maturity is the sell date when a sell order is placed; keep the issuer's from the buy sheet.
+          const maturity = parseStableDate(cellAt(row, held.cols, "maturity date"));
+          if (maturity && !bond.maturityDate) bond.maturityDate = maturity;
+          bond.frequency ??=
+            FREQUENCIES[lower(cellAt(row, held.cols, "interest repayment type")).replace(/-/g, " ")];
+        }
+      }
+    }
+  return [...bonds.values()].map((b) => ({
+    ...b,
+    payouts: uniquePayouts(b.payouts),
+  }));
+}
+
+const clean = (cell: string | undefined) => (cell ?? "").replace(/\s+/g, " ").trim();
+
 export function parseStableReports(sheets: string[][][][]): StableBond[] {
   const bonds = new Map<string, StableBond>();
   const bondFor = (isin: string, name: string) => {
     let bond = bonds.get(isin);
     if (!bond) {
-      bond = { isin, name, issuer: name, payouts: [] };
+      bond = { isin, platform: STABLE_PLATFORM, name, issuer: name, payouts: [] };
       bonds.set(isin, bond);
     }
     return bond;
@@ -185,9 +319,7 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
 
   return [...bonds.values()].map((b) => ({
     ...b,
-    payouts: b.payouts
-      .filter((p) => p.gross > 0)
-      .sort((x, y) => x.dateKey.localeCompare(y.dateKey) || x.kind.localeCompare(y.kind)),
+    payouts: uniquePayouts(b.payouts),
   }));
 }
 
@@ -236,12 +368,12 @@ export function toInvestmentPlan(
     name: bond.name,
     type: "bond",
     issuer: bond.issuer,
-    platform: STABLE_PLATFORM,
+    platform: bond.platform,
     reference: bond.isin,
     listed: true,
     amount: minor(bond.invested),
     rate: bond.ytm ?? null,
-    payout: payoutSchedule(interestDates),
+    payout: bond.frequency ?? payoutSchedule(interestDates),
     buyDate: bond.buyDate,
     maturityDate,
     firstPayoutDate: interestDates[0] ?? null,
