@@ -14,8 +14,8 @@ const today = "2026-10-05";
 const settings = DEFAULT_PERIOD_SETTINGS;
 
 describe("parseInsightsParams", () => {
-  it("defaults to the year", () => {
-    expect(parseInsightsParams({}, today, settings).view.type).toBe("year");
+  it("defaults to the month", () => {
+    expect(parseInsightsParams({}, today, settings).view.type).toBe("month");
   });
 
   it("reads this month, both kinds", () => {
@@ -58,7 +58,7 @@ describe("parseInsightsParams", () => {
         today,
         settings,
       ).view.type,
-    ).toBe("year");
+    ).toBe("month");
     expect(
       parseInsightsParams(
         { period: "custom", from: "2026-10-01" },

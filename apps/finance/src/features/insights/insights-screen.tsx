@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import * as React from "react";
 import {
   ScrollView,
@@ -230,6 +230,18 @@ export default function InsightsScreen() {
     setShowAll(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navKey]);
+
+  // Back on Insights after a while: show this month again. A quick trip into a category keeps the place.
+  const leftAt = React.useRef<number | null>(null);
+  useFocusEffect(
+    React.useCallback(() => {
+      if (leftAt.current !== null && Date.now() - leftAt.current > 60_000)
+        setView((current) => ({ ...current, type: "month", anchor: today, custom: null, all: false }));
+      return () => {
+        leftAt.current = Date.now();
+      };
+    }, [today]),
+  );
 
   const firstDay = useFirstEntryDay();
   const allFrom = firstDay && firstDay < today ? firstDay : today;
