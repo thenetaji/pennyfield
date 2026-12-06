@@ -17,6 +17,7 @@ import { monthOf, shiftMonth } from "@/features/calendar/grid";
 
 import { InvestmentsPage } from "@/features/investments/investments-screen";
 import { AddFab } from "@/components/app/add-fab";
+import { foldRoundTrips } from "@/lib/ledger/round-trips";
 import { TopWash } from "@/components/app/surface";
 import { SelectionBar } from "@/features/transactions/selection-bar";
 import { useSelection } from "@/features/transactions/selection-store";
@@ -115,17 +116,32 @@ function ActivityPage({ active }: { active: boolean }) {
     categoryId: categoryId ?? undefined,
     accountId: accountId ?? undefined,
   });
+  const showRoundTrips = useActivityFilters((s) => s.showRoundTrips);
   const items = React.useMemo(() => {
-    if (!memoOnly && minAmount === null) return queried;
+    const shown = showRoundTrips
+      ? queried
+      : foldRoundTrips(queried, (trip, out) => ({
+          title: `${out.account.name} ⇄ ${out.transferAccount?.name ?? ""}`,
+          memo: [
+            trip.days === 0 ? "Round trip, back the same day" : `Round trip, back in ${trip.days} day${trip.days === 1 ? "" : "s"}`,
+            trip.extra > 0
+              ? `+${formatMoney(trip.extra, out.currency, { locale: money.locale, sign: "none" })} came back`
+              : "",
+            out.title,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }));
+    if (!memoOnly && minAmount === null) return shown;
     const min =
       minAmount === null ? 0 : minAmount * 10 ** minorDigits(money.displayCurrency);
-    return queried.filter(
+    return shown.filter(
       (item) =>
         (!memoOnly || item.memo.trim() !== "") &&
         (min === 0 ||
           convertWithRates(item.amount, item.currency, money.displayCurrency, money.rates) >= min),
     );
-  }, [queried, memoOnly, minAmount, money.displayCurrency, money.rates]);
+  }, [queried, showRoundTrips, memoOnly, minAmount, money.displayCurrency, money.rates, money.locale]);
 
   const options = React.useMemo<readonly Option<string>[]>(
     () => [

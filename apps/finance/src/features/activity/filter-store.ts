@@ -10,6 +10,8 @@ type ActivityFilterState = {
   memoOnly: boolean;
   /** Only amounts at least this, in whole units of the display currency. */
   minAmount: number | null;
+  /** Show money that went out and came back as its two entries instead of one folded row. */
+  showRoundTrips: boolean;
   /** The period Activity is showing, published by the screen so the sheet can count matches. */
   period: { from: string; to: string };
   setPeriod: (period: { from: string; to: string }) => void;
@@ -18,6 +20,7 @@ type ActivityFilterState = {
   setAccount: (id: string | null) => void;
   toggleMemo: () => void;
   setMinAmount: (value: number | null) => void;
+  toggleRoundTrips: () => void;
   clear: () => void;
 };
 
@@ -28,6 +31,7 @@ export const useActivityFilters = create<ActivityFilterState>((set) => ({
   accountId: null,
   memoOnly: false,
   minAmount: null,
+  showRoundTrips: false,
   period: { from: "0000-01-01", to: "9999-12-31" },
   setPeriod: (period) =>
     set((s) =>
@@ -45,6 +49,7 @@ export const useActivityFilters = create<ActivityFilterState>((set) => ({
   setAccount: (accountId) => set({ accountId }),
   toggleMemo: () => set((s) => ({ memoOnly: !s.memoOnly })),
   setMinAmount: (minAmount) => set({ minAmount }),
+  toggleRoundTrips: () => set((s) => ({ showRoundTrips: !s.showRoundTrips })),
   clear: () =>
     set({
       kinds: [],

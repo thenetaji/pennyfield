@@ -29,6 +29,8 @@ function FilterChips({ currency, locale }: { currency: string; locale?: string }
   const memoOnly = useActivityFilters((s) => s.memoOnly);
   const minAmount = useActivityFilters((s) => s.minAmount);
   const toggleMemo = useActivityFilters((s) => s.toggleMemo);
+  const showRoundTrips = useActivityFilters((s) => s.showRoundTrips);
+  const toggleRoundTrips = useActivityFilters((s) => s.toggleRoundTrips);
   const setMinAmount = useActivityFilters((s) => s.setMinAmount);
   const toggleKind = useActivityFilters((s) => s.toggleKind);
   const setCategory = useActivityFilters((s) => s.setCategory);
@@ -89,6 +91,14 @@ function FilterChips({ currency, locale }: { currency: string; locale?: string }
         onPress={() => {
           haptic("selection");
           setMinAmount(nextAmountStep(minAmount));
+        }}
+      />
+      <Chip
+        label="Round trips"
+        selected={showRoundTrips}
+        onPress={() => {
+          haptic("selection");
+          toggleRoundTrips();
         }}
       />
       {category ? (
