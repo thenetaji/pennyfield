@@ -370,11 +370,13 @@ export default function AskScreen() {
   const [attached, setAttached] = React.useState<AskAttachment[]>([]);
   const [key, setKey] = React.useState<string | null>(() => readGeminiKey());
   const [text, setText] = React.useState("");
-  // The latest chat reopens; a new one starts only when asked for.
+  // The last chat reopens only if it is recent; otherwise Ask starts clean and older chats wait in Past chats.
   const [chats, setChats] = React.useState<Chat[]>(() => {
     const saved = loadChats();
-    return saved.length > 0 ? saved : [newChat()];
+    const last = saved[0];
+    return last && Date.now() - last.startedAt < 30 * 60_000 ? saved : [newChat(), ...saved];
   });
+  const openedAt = React.useRef(Date.now());
   const [chatId, setChatId] = React.useState(() => chats[0]!.id);
   const [showHistory, setShowHistory] = React.useState(false);
   const turns: Turn[] = chats.find((c) => c.id === chatId)?.turns ?? [];
@@ -618,7 +620,11 @@ export default function AskScreen() {
                   key={s}
                   role="button"
                   scale={0.98}
-                  onPress={() => void ask(s)}
+                  onPress={() => {
+                    // The tap that opened Ask can land here while the screen slides in.
+                    if (Date.now() - openedAt.current < 600) return;
+                    void ask(s);
+                  }}
                   className="flex-row items-center justify-between rounded-2xl bg-surface px-4 py-3.5"
                 >
                   <Text variant="callout" className="flex-1 pr-3">

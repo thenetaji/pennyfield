@@ -148,14 +148,15 @@ export async function askGemini(
       note(`Failed: ${why}`);
       throw new AskError("Couldn't reach Gemini. Check the internet connection and try again.", log, why);
     }
-    if (res.status === 400 && thinking && /thinking/i.test(res.body)) {
+    // A bare "invalid argument" is most often a model refusing the thinking setting; drop it first.
+    if (res.status === 400 && thinking && !/API key/i.test(res.body)) {
       thinking = false;
       round--;
       note("Model doesn't take the thinking setting, asking again without it");
       continue;
     }
     // Overloaded (503), out of free quota (429) or a model name Google retired (404): move to the next model.
-    const unsupported = res.status === 400 && !/API key/i.test(res.body) && /model|not supported|not found|unknown name/i.test(res.body);
+    const unsupported = res.status === 400 && !/API key/i.test(res.body);
     if ((res.status === 503 || res.status === 404 || res.status === 429 || unsupported) && model < GEMINI_MODELS.length - 1) {
       busyTries++;
       if (res.status === 429 || unsupported) {
