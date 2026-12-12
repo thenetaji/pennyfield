@@ -11,6 +11,14 @@
       "iconURL": "https://raw.githubusercontent.com/thenetaji/studio/main/apps/finance/assets/images/icon.png",
       "versions": [
         {
+          "version": "0.9.0",
+          "buildVersion": "900",
+          "date": "2026-12-12",
+          "downloadURL": "https://github.com/thenetaji/pennyfield/releases/download/finance-v0.9.0/Pennyfield-0.9.0.ipa",
+          "size": 21825864,
+          "minOSVersion": "16.4"
+        },
+        {
           "version": "0.8.0",
           "buildVersion": "800",
           "date": "2026-11-23",
