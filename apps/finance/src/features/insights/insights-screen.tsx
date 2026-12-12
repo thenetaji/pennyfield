@@ -25,7 +25,6 @@ import {
   Chip,
   Pressable,
   SectionHeader,
-  SymbolIcon,
   Text,
 } from "@studio/ui";
 import { Reveal, ScrollRevealProvider, useScrollReveal } from "@/components/app/scroll-reveal";
@@ -163,7 +162,6 @@ export default function InsightsScreen() {
   const settings = useSettings();
   const money = useMoneyContext();
   const today = useTodayKey();
-  const { colors } = useTokens();
   const openRange = useRangeStore((s) => s.open);
 
   const { startMonth: taxStart } = useTaxContext();

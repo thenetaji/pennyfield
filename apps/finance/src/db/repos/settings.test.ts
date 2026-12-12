@@ -234,7 +234,7 @@ describe("feature settings", () => {
         { key: "icon_background", value: '"graphite-accent"' },
       ])
       .run();
-    expect(getSetting(db, "accent")).toBe("violet");
+    expect(getSetting(db, "accent")).toBe("ivory");
     expect(getSetting(db, "palette")).toBe("system");
     expect(getSetting(db, "icon_style")).toBe("phosphor-fill");
     expect(getSetting(db, "icon_background")).toBe("mono");
@@ -258,18 +258,18 @@ describe("feature settings", () => {
 });
 
 describe("applyLookDefaults", () => {
-  it("moves an untouched Ink look to the colour defaults once", () => {
+  it("moves coloured tiles from before the redesign to Mono, once", () => {
     const db = createTestDb({ seed: false });
     setSetting(db, "accent", "ivory");
     setSetting(db, "icon_background", "solid");
     setSetting(db, "category_colors", "mono");
     applyLookDefaults(db);
-    expect(getSetting(db, "accent")).toBe("violet");
-    expect(getSetting(db, "icon_background")).toBe("mono");
-    expect(getSetting(db, "category_colors")).toBe("colour");
-    setSetting(db, "accent", "ivory");
-    applyLookDefaults(db);
     expect(getSetting(db, "accent")).toBe("ivory");
+    expect(getSetting(db, "icon_background")).toBe("mono");
+    expect(getSetting(db, "category_colors")).toBe("mono");
+    setSetting(db, "icon_background", "solid");
+    applyLookDefaults(db);
+    expect(getSetting(db, "icon_background")).toBe("solid");
   });
 
   it("moves an untouched full Home to the short one and coloured tiles to Mono, once", () => {

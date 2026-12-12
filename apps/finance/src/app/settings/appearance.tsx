@@ -1,7 +1,7 @@
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 
-import { IconTile, ListGroup, ListRow, SegmentedControl, Text } from "@studio/ui";
+import { IconTile, ListGroup, ListRow, Text } from "@studio/ui";
 import { useSetting } from "@/data/hooks";
 import { AppIcon, useIconPrefs, type IconBackground, type IconStyle } from "@studio/icons";
 import { haptic, useTokens, type CategoryColorKey } from "@studio/theme";
