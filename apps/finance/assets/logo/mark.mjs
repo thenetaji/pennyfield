@@ -1,179 +1,174 @@
-// Source of the app logo: a brushed-silver receipt with a torn edge and a champagne total line, on a graphite field.
+// Source of the app icons: white marks on a black field with a faint cool glow at the top, like the app's glass cards.
 // `render.mjs` writes these SVGs next to this file and renders them to the PNGs app.json points at.
+//
+// A mark is drawn in a 1024 box. `ink` shapes take the mark's paint, `cuts` are punched out of it (drawn black,
+// or as real holes when the icon has no background), and `dims` are ink at lower opacity.
 
-const FIELD = { top: "#2C2C30", mid: "#131315", base: "#050506" };
-const PAPER = ["#FAFAFB", "#B4B6BC"];
-const GOLD = ["#F3D9A4", "#B98A47"];
-const INK = "#1C1C1F";
-
-/** Receipt geometry at scale 1, centred on (512, 512). */
-const RECEIPT = { w: 500, h: 650, r: 72, teeth: 5, depth: 48 };
-const LINES = [
-  { y: 130, w: 236, h: 40, ink: 0.24 },
-  { y: 214, w: 336, h: 40, ink: 0.24 },
-  { y: 298, w: 280, h: 40, ink: 0.24 },
-];
-const LABEL = { y: 420, w: 110, h: 40 };
-const TOTAL = { y: 410, w: 190, h: 60 };
+const FIELD = { top: "#262A33", mid: "#0B0C0F", base: "#000000" };
+const INK = ["#FFFFFF", "#C9CCD3"];
 
 const fx = (n) => +n.toFixed(2);
+const pill = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" PAINT/>`;
 
-function receiptPath(scale) {
-  const w = RECEIPT.w * scale;
-  const h = RECEIPT.h * scale;
-  const r = RECEIPT.r * scale;
-  const depth = RECEIPT.depth * scale;
-  const x = 512 - w / 2;
-  const y = 512 - h / 2 - 6 * scale;
-  const tooth = w / RECEIPT.teeth;
-  const parts = [
-    `M ${fx(x)} ${fx(y + r)}`,
-    `A ${fx(r)} ${fx(r)} 0 0 1 ${fx(x + r)} ${fx(y)}`,
-    `L ${fx(x + w - r)} ${fx(y)}`,
-    `A ${fx(r)} ${fx(r)} 0 0 1 ${fx(x + w)} ${fx(y + r)}`,
-    `L ${fx(x + w)} ${fx(y + h)}`,
-  ];
-  for (let i = RECEIPT.teeth - 1; i >= 0; i--) {
-    parts.push(`L ${fx(x + i * tooth + tooth / 2)} ${fx(y + h - depth)}`);
-    parts.push(`L ${fx(x + i * tooth)} ${fx(y + h)}`);
-  }
-  parts.push("Z");
-  return { d: parts.join(" "), x, y, w };
-}
-
-function pill(x, y, w, h) {
-  const r = h / 2;
-  return `M ${fx(x + r)} ${fx(y)} L ${fx(x + w - r)} ${fx(y)} A ${fx(r)} ${fx(r)} 0 0 1 ${fx(x + w - r)} ${fx(y + h)} L ${fx(x + r)} ${fx(y + h)} A ${fx(r)} ${fx(r)} 0 0 1 ${fx(x + r)} ${fx(y)} Z`;
-}
-
-/** The receipt and its line pills at `scale` (1 = iOS icon). */
-function geometry(scale) {
-  const paper = receiptPath(scale);
-  const inset = 72 * scale;
-  const lines = LINES.map((l) =>
-    pill(paper.x + inset, paper.y + l.y * scale, l.w * scale, l.h * scale),
-  );
-  const label = pill(
-    paper.x + inset,
-    paper.y + LABEL.y * scale,
-    LABEL.w * scale,
-    LABEL.h * scale,
-  );
-  const total = pill(
-    paper.x + paper.w - inset - TOTAL.w * scale,
-    paper.y + TOTAL.y * scale,
-    TOTAL.w * scale,
-    TOTAL.h * scale,
-  );
-  return { scale, paper: paper.d, lines: [...lines, label], total };
-}
+/** `id` is the alternate icon name iOS and Android see (PascalCase); the default icon has none. */
+export const MARKS = [
+  {
+    id: "default",
+    // A P whose bowl is a coin. Shifted left so the stem and bowl sit optically centred.
+    dx: -23,
+    ink: [`<rect x="300" y="210" width="128" height="604" rx="64" PAINT/>`, `<circle cx="560" cy="420" r="210" PAINT/>`],
+    cuts: [`<circle cx="560" cy="420" r="92" PAINT/>`],
+  },
+  {
+    id: "Receipt",
+    ink: [`<path d="M300 220 q0-40 40-40 h344 q40 0 40 40 v624 ${"l-26.5 -40 -26.5 40 ".repeat(8)}z" PAINT/>`],
+    cuts: [pill(370, 310, 200, 40), pill(370, 390, 284, 40), pill(370, 470, 236, 40), pill(510, 600, 144, 48)],
+    cutOpacity: [0.22, 0.22, 0.22, 1],
+  },
+  {
+    id: "FieldCoin",
+    // A coin cut into furrows, like rows in a ledger.
+    ink: [`<circle cx="512" cy="512" r="300" PAINT/>`],
+    cuts: [0, 1, 2, 3, 4].map((i) => `<rect x="180" y="${296 + i * 96}" width="664" height="36" PAINT/>`),
+  },
+  {
+    id: "Trend",
+    ink: [
+      `<path d="M232 700 L420 560 L540 640 L792 360" fill="none" STROKE stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<circle cx="792" cy="360" r="66" PAINT/>`,
+    ],
+    dims: [{ el: pill(232, 800, 560, 16), opacity: 0.14 }],
+    dy: -40,
+  },
+  { id: "Glass", glass: true },
+  {
+    id: "Stack",
+    ink: [pill(272, 690, 480, 104), pill(272, 560, 480, 104)],
+    dims: [
+      { el: pill(272, 430, 480, 104), opacity: 0.72 },
+      { el: pill(272, 300, 480, 104), opacity: 0.44 },
+    ],
+    dy: -35,
+  },
+];
 
 const svg = (body, defs = "") =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${defs ? `\n  <defs>${defs}\n  </defs>` : ""}${body}\n</svg>\n`;
 
-/** Full-colour receipt: shaded paper with a soft top-edge light, ink lines, a gold total and one shadow beneath. */
-function colourMark(g, { shadow = 0.45, highlight = true } = {}) {
-  const { scale } = g;
-  const defs = `
-    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="${fx(24 * scale)}" stdDeviation="${fx(30 * scale)}" flood-color="#000" flood-opacity="${shadow}"/></filter>
-    <filter id="soften" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${fx(3 * scale)}"/></filter>
-    <linearGradient id="paper" x1="0" y1="0" x2="0.55" y2="1">
-      <stop offset="0" stop-color="${PAPER[0]}"/><stop offset="1" stop-color="${PAPER[1]}"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${GOLD[0]}"/><stop offset="1" stop-color="${GOLD[1]}"/>
-    </linearGradient>
-    <clipPath id="clip"><path d="${g.paper}"/></clipPath>
-    <mask id="edge" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-      <path d="${g.paper}" fill="#fff"/><path d="${g.paper}" fill="#000" transform="translate(0 ${fx(10 * scale)})" filter="url(#soften)"/>
-    </mask>`;
-  const lines = g.lines
-    .map(
-      (d, i) =>
-        `\n    <path d="${d}" fill="${INK}" fill-opacity="${i < LINES.length ? LINES[i].ink : 0.42}"/>`,
-    )
+const paint = (el, color) => el.replace("PAINT", `fill="${color}"`).replace("STROKE", `stroke="${color}"`);
+
+function place(mark, scale) {
+  const dx = (mark.dx ?? 0) * scale;
+  const dy = (mark.dy ?? 0) * scale;
+  return `translate(${fx(512 + dx)} ${fx(512 + dy)}) scale(${scale}) translate(-512 -512)`;
+}
+
+/** The mark in `ink` paint. With `holes`, cuts go through to transparency; otherwise they are drawn black. */
+function drawMark(mark, { scale = 1, ink = "url(#ink)", holes = false } = {}) {
+  if (mark.glass) return drawGlass({ scale, ink, holes });
+  const t = place(mark, scale);
+  const inkEls = mark.ink.map((el) => paint(el, ink)).join("");
+  const dims = (mark.dims ?? []).map((d) => `<g opacity="${d.opacity}">${paint(d.el, ink)}</g>`).join("");
+  const cuts = mark.cuts ?? [];
+  if (holes && cuts.length) {
+    const id = `cut-${mark.id}`;
+    const mask = `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><g transform="${t}">${cuts.map((el) => paint(el, "#000")).join("")}</g></mask>`;
+    return {
+      defs: mask,
+      body: `\n  <g mask="url(#${id})"><g transform="${t}">${inkEls}</g></g><g transform="${t}">${dims}</g>`,
+    };
+  }
+  // Cuts drawn in black stay inside the ink, so a cut wider than the mark doesn't show on the field.
+  const clipId = `ink-${mark.id}`;
+  const clip = cuts.length ? `<clipPath id="${clipId}">${mark.ink.map((el) => paint(el, "#000")).join("")}</clipPath>` : "";
+  const drawnCuts = cuts
+    .map((el, i) => `<g opacity="${mark.cutOpacity?.[i] ?? 1}">${paint(el, "#000")}</g>`)
     .join("");
+  const clipped = cuts.length ? `<g clip-path="url(#${clipId})">${drawnCuts}</g>` : "";
+  return { defs: "", body: `\n  <g transform="${t}">${clip}${inkEls}${clipped}${dims}</g>` };
+}
+
+/** A frosted card over a white coin; the coin shows blurred through the card. */
+function drawGlass({ scale, ink, holes }) {
+  const t = place({}, scale);
+  const c = { x: 220, y: 400, w: 560, h: 360, r: 64 };
+  const card = (attrs, grow = 0) =>
+    `<rect x="${c.x - grow}" y="${c.y - grow}" width="${c.w + grow * 2}" height="${c.h + grow * 2}" rx="${c.r + grow}" ${attrs}/>`;
+  const lines = (fill, a, b) =>
+    `<rect x="284" y="640" width="200" height="40" rx="20" fill="${fill}" opacity="${a}"/><rect x="284" y="580" width="120" height="28" rx="14" fill="${fill}" opacity="${b}"/>`;
+  if (holes) {
+    // Flat: a gap separates the coin from the card, and the card's lines are cut out.
+    const mask = `<mask id="cut-glass" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><g transform="${t}">${card('fill="#000"', 28)}</g></mask><mask id="cut-lines" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><g transform="${t}">${lines("#000", 1, 1)}</g></mask>`;
+    return {
+      defs: mask,
+      body: `\n  <g mask="url(#cut-glass)"><g transform="${t}"><circle cx="640" cy="380" r="170" fill="${ink}"/></g></g><g mask="url(#cut-lines)"><g transform="${t}">${card(`fill="${ink}"`)}</g></g>`,
+    };
+  }
+  const defs = `
+    <filter id="frost" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="34"/></filter>
+    <clipPath id="card"><rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="${c.r}"/></clipPath>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="1" stop-color="#fff" stop-opacity="0.04"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="1" stop-color="#fff" stop-opacity="0.06"/></linearGradient>`;
   const body = `
-  <g${shadow ? ' filter="url(#shadow)"' : ""}>
-    <path d="${g.paper}" fill="url(#paper)"/>
-  </g>${highlight ? `\n  <g clip-path="url(#clip)"><rect width="1024" height="1024" fill="#fff" fill-opacity="0.7" mask="url(#edge)"/></g>` : ""}${lines}
-    <path d="${g.total}" fill="url(#gold)"/>`;
+  <g transform="${t}">
+    <circle cx="640" cy="380" r="170" fill="${ink}"/>
+    ${card('fill="#0E1014"')}
+    <g clip-path="url(#card)"><circle cx="640" cy="380" r="170" fill="#fff" opacity="0.75" filter="url(#frost)"/></g>
+    ${card('fill="url(#glass)"')}
+    ${card('fill="none" stroke="url(#rim)" stroke-width="6"')}
+    ${lines("#fff", 0.85, 0.35)}
+  </g>`;
   return { defs, body };
 }
 
-/** Flat silhouette with the lines cut out (Android themed icon), or grays on black (iOS tinted). */
-function flatMark(g, { color, tinted = false } = {}) {
-  if (tinted) {
-    const lines = g.lines
-      .map((d) => `\n  <path d="${d}" fill="#5A5A5A"/>`)
-      .join("");
-    return {
-      defs: "",
-      body: `\n  <path d="${g.paper}" fill="#C8C8C8"/>${lines}\n  <path d="${g.total}" fill="#FFFFFF"/>`,
-    };
-  }
-  const cut = [...g.lines, g.total]
-    .map((d) => `<path d="${d}" fill="#000"/>`)
-    .join("");
-  const defs = `
-    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-      <rect width="1024" height="1024" fill="#fff"/>${cut}
-    </mask>`;
-  return {
-    defs,
-    body: `\n  <path d="${g.paper}" fill="${color}" mask="url(#cut)"/>`,
-  };
-}
-
 const fieldDefs = `
-    <radialGradient id="field" cx="0.3" cy="0.1" r="1.1">
+    <radialGradient id="field" cx="0.5" cy="0" r="0.9">
       <stop offset="0" stop-color="${FIELD.top}"/><stop offset="0.55" stop-color="${FIELD.mid}"/><stop offset="1" stop-color="${FIELD.base}"/>
     </radialGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.07"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${INK[0]}"/><stop offset="1" stop-color="${INK[1]}"/>
     </linearGradient>`;
 const field = `\n  <rect width="1024" height="1024" fill="url(#field)"/>`;
-const sheen = `\n  <rect width="1024" height="1024" fill="url(#sheen)"/>`;
 
-/** Background colour for app.json's android.adaptiveIcon.backgroundColor (the field's mid tone). */
+/** Background colour for Android adaptive icons (the field's mid tone). */
 export const BACKGROUND = FIELD.mid;
 
-/** iOS / default icon: full-bleed graphite field, colour receipt. Opaque. */
-export function appIcon() {
-  const m = colourMark(geometry(1));
-  return svg(field + m.body + sheen, fieldDefs + m.defs);
+/** iOS light / default icon: the glowing field and the mark. Opaque. */
+export function appIcon(mark) {
+  const m = drawMark(mark);
+  return svg(field + m.body, fieldDefs + m.defs);
 }
 
-/** iOS dark appearance: the receipt on transparent; the system supplies its dark backdrop. */
-export function appIconDark() {
-  const m = colourMark(geometry(1), { shadow: 0.3 });
-  return svg(m.body, m.defs);
+/** iOS dark appearance: the mark on transparent; the system supplies its dark backdrop. */
+export function appIconDark(mark) {
+  const m = drawMark(mark, { holes: true });
+  return svg(m.body, fieldDefs + m.defs);
 }
 
 /** iOS tinted appearance: grayscale on black; the system maps luminance to the user's tint. */
-export function appIconTinted() {
-  const m = flatMark(geometry(1), { tinted: true });
-  return svg(`\n  <rect width="1024" height="1024" fill="#000"/>${m.body}`);
+export function appIconTinted(mark) {
+  const m = drawMark(mark, { ink: "#E6E6E6" });
+  return svg(`\n  <rect width="1024" height="1024" fill="#000"/>${m.body}`, m.defs);
 }
 
 /** Android adaptive foreground: transparent, inside the 66dp safe circle (r ≈ 313px of 1024). */
-const ANDROID_SCALE = 0.72;
-export function androidForeground() {
-  const m = colourMark(geometry(ANDROID_SCALE), { shadow: 0.36 });
-  return svg(m.body, m.defs);
+const ANDROID_SCALE = 0.66;
+export function androidForeground(mark) {
+  const m = drawMark(mark, { scale: ANDROID_SCALE });
+  return svg(m.body, fieldDefs + m.defs);
 }
 
-export function androidMonochrome() {
-  const m = flatMark(geometry(ANDROID_SCALE), { color: "#fff" });
+export function androidMonochrome(mark) {
+  const m = drawMark(mark, { scale: ANDROID_SCALE, ink: "#fff", holes: true });
   return svg(m.body, m.defs);
 }
 
 export function androidBackground() {
-  return svg(field + sheen, fieldDefs);
+  return svg(field, fieldDefs);
 }
 
-/** Web favicon: a little larger and no rim light, so it holds at 16–32px. */
-export function favicon() {
-  const m = colourMark(geometry(1.12), { shadow: 0.3, highlight: false });
+/** Web favicon: the mark a little larger, so it holds at 16–32px. */
+export function favicon(mark) {
+  const m = drawMark(mark, { scale: 1.12 });
   return svg(field + m.body, fieldDefs + m.defs);
 }

@@ -1,25 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="24" stdDeviation="30" flood-color="#000" flood-opacity="0.3"/></filter>
-    <filter id="soften" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="3"/></filter>
-    <linearGradient id="paper" x1="0" y1="0" x2="0.55" y2="1">
-      <stop offset="0" stop-color="#FAFAFB"/><stop offset="1" stop-color="#B4B6BC"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F3D9A4"/><stop offset="1" stop-color="#B98A47"/>
-    </linearGradient>
-    <clipPath id="clip"><path d="M 262 253 A 72 72 0 0 1 334 181 L 690 181 A 72 72 0 0 1 762 253 L 762 831 L 712 783 L 662 831 L 612 783 L 562 831 L 512 783 L 462 831 L 412 783 L 362 831 L 312 783 L 262 831 Z"/></clipPath>
-    <mask id="edge" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-      <path d="M 262 253 A 72 72 0 0 1 334 181 L 690 181 A 72 72 0 0 1 762 253 L 762 831 L 712 783 L 662 831 L 612 783 L 562 831 L 512 783 L 462 831 L 412 783 L 362 831 L 312 783 L 262 831 Z" fill="#fff"/><path d="M 262 253 A 72 72 0 0 1 334 181 L 690 181 A 72 72 0 0 1 762 253 L 762 831 L 712 783 L 662 831 L 612 783 L 562 831 L 512 783 L 462 831 L 412 783 L 362 831 L 312 783 L 262 831 Z" fill="#000" transform="translate(0 10)" filter="url(#soften)"/>
-    </mask>
+    <radialGradient id="field" cx="0.5" cy="0" r="0.9">
+      <stop offset="0" stop-color="#262A33"/><stop offset="0.55" stop-color="#0B0C0F"/><stop offset="1" stop-color="#000000"/>
+    </radialGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9CCD3"/>
+    </linearGradient><mask id="cut-default" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><g transform="translate(489 512) scale(1) translate(-512 -512)"><circle cx="560" cy="420" r="92" fill="#000"/></g></mask>
   </defs>
-  <g filter="url(#shadow)">
-    <path d="M 262 253 A 72 72 0 0 1 334 181 L 690 181 A 72 72 0 0 1 762 253 L 762 831 L 712 783 L 662 831 L 612 783 L 562 831 L 512 783 L 462 831 L 412 783 L 362 831 L 312 783 L 262 831 Z" fill="url(#paper)"/>
-  </g>
-  <g clip-path="url(#clip)"><rect width="1024" height="1024" fill="#fff" fill-opacity="0.7" mask="url(#edge)"/></g>
-    <path d="M 354 311 L 550 311 A 20 20 0 0 1 550 351 L 354 351 A 20 20 0 0 1 354 311 Z" fill="#1C1C1F" fill-opacity="0.24"/>
-    <path d="M 354 395 L 650 395 A 20 20 0 0 1 650 435 L 354 435 A 20 20 0 0 1 354 395 Z" fill="#1C1C1F" fill-opacity="0.24"/>
-    <path d="M 354 479 L 594 479 A 20 20 0 0 1 594 519 L 354 519 A 20 20 0 0 1 354 479 Z" fill="#1C1C1F" fill-opacity="0.24"/>
-    <path d="M 354 601 L 424 601 A 20 20 0 0 1 424 641 L 354 641 A 20 20 0 0 1 354 601 Z" fill="#1C1C1F" fill-opacity="0.42"/>
-    <path d="M 530 591 L 660 591 A 30 30 0 0 1 660 651 L 530 651 A 30 30 0 0 1 530 591 Z" fill="url(#gold)"/>
+  <g mask="url(#cut-default)"><g transform="translate(489 512) scale(1) translate(-512 -512)"><rect x="300" y="210" width="128" height="604" rx="64" fill="url(#ink)"/><circle cx="560" cy="420" r="210" fill="url(#ink)"/></g></g><g transform="translate(489 512) scale(1) translate(-512 -512)"></g>
 </svg>

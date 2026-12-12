@@ -1,9 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <rect width="1024" height="1024" fill="#000"/>
-  <path d="M 262 253 A 72 72 0 0 1 334 181 L 690 181 A 72 72 0 0 1 762 253 L 762 831 L 712 783 L 662 831 L 612 783 L 562 831 L 512 783 L 462 831 L 412 783 L 362 831 L 312 783 L 262 831 Z" fill="#C8C8C8"/>
-  <path d="M 354 311 L 550 311 A 20 20 0 0 1 550 351 L 354 351 A 20 20 0 0 1 354 311 Z" fill="#5A5A5A"/>
-  <path d="M 354 395 L 650 395 A 20 20 0 0 1 650 435 L 354 435 A 20 20 0 0 1 354 395 Z" fill="#5A5A5A"/>
-  <path d="M 354 479 L 594 479 A 20 20 0 0 1 594 519 L 354 519 A 20 20 0 0 1 354 479 Z" fill="#5A5A5A"/>
-  <path d="M 354 601 L 424 601 A 20 20 0 0 1 424 641 L 354 641 A 20 20 0 0 1 354 601 Z" fill="#5A5A5A"/>
-  <path d="M 530 591 L 660 591 A 30 30 0 0 1 660 651 L 530 651 A 30 30 0 0 1 530 591 Z" fill="#FFFFFF"/>
+  <g transform="translate(489 512) scale(1) translate(-512 -512)"><clipPath id="ink-default"><rect x="300" y="210" width="128" height="604" rx="64" fill="#000"/><circle cx="560" cy="420" r="210" fill="#000"/></clipPath><rect x="300" y="210" width="128" height="604" rx="64" fill="#E6E6E6"/><circle cx="560" cy="420" r="210" fill="#E6E6E6"/><g clip-path="url(#ink-default)"><g opacity="1"><circle cx="560" cy="420" r="92" fill="#000"/></g></g></g>
 </svg>

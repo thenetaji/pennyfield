@@ -124,7 +124,7 @@ export function useSettingGroups(): SettingGroup[] {
           key: "appearance",
           icon: "square.grid.2x2",
           label: "Icons",
-          words: "appearance theme look icon style tile line",
+          words: "appearance theme look icon style tile line app icon logo",
           href: "/settings/appearance",
         },
         {

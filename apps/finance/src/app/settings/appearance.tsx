@@ -1,8 +1,9 @@
 import * as React from "react";
-import { ScrollView, View } from "react-native";
+import { Image, Pressable, ScrollView, View } from "react-native";
 
 import { IconTile, ListGroup, ListRow, Text } from "@studio/ui";
 import { useSetting } from "@/data/hooks";
+import { APP_ICONS, appIconSupported, currentAppIcon, setAppIcon, type AppIconName } from "@/lib/app-icon";
 import { AppIcon, useIconPrefs, type IconBackground, type IconStyle } from "@studio/icons";
 import { haptic, useTokens, type CategoryColorKey } from "@studio/theme";
 
@@ -33,6 +34,65 @@ function SectionTitle({ children }: { children: string }) {
   );
 }
 
+function AppIconPicker() {
+  const { colors, surfaceStyle } = useTokens();
+  const [current, setCurrent] = React.useState<AppIconName>(currentAppIcon);
+
+  const choose = async (name: AppIconName) => {
+    if (!appIconSupported || name === current) return;
+    haptic("selection");
+    const previous = current;
+    setCurrent(name);
+    try {
+      await setAppIcon(name);
+    } catch {
+      setCurrent(previous);
+    }
+  };
+
+  return (
+    <View>
+      <SectionTitle>App icon</SectionTitle>
+      <View className="px-4">
+        <View
+          className="flex-row flex-wrap rounded-[20px] px-2 py-4"
+          style={{ backgroundColor: surfaceStyle.card, borderWidth: 1, borderColor: surfaceStyle.border }}
+        >
+          {APP_ICONS.map((icon) => {
+            const on = icon.name === current;
+            return (
+              <Pressable
+                key={icon.name}
+                className="w-1/3 items-center gap-2 py-2"
+                disabled={!appIconSupported}
+                onPress={() => choose(icon.name)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on, disabled: !appIconSupported }}
+                accessibilityLabel={`${icon.label} app icon`}
+              >
+                <View
+                  className="rounded-[22px] p-[3px]"
+                  style={{ borderWidth: 2, borderColor: on ? colors.text : "transparent" }}
+                >
+                  <Image source={icon.preview} style={{ width: 64, height: 64, borderRadius: 15 }} />
+                </View>
+                <Text variant="footnote" tone={on ? "default" : "secondary"}>
+                  {icon.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      {appIconSupported ? null : (
+        <Text variant="footnote" tone="secondary" className="px-8 pt-2">
+          You can change the icon after the next app install.
+        </Text>
+      )}
+    </View>
+  );
+}
+
 export default function Appearance() {
   const { colors } = useTokens();
   const [style, setStyle] = useSetting("icon_style");
@@ -57,8 +117,10 @@ export default function Appearance() {
         </View>
       </View>
 
+      <AppIconPicker />
+
       <View>
-        <SectionTitle>Icons</SectionTitle>
+        <SectionTitle>Category icons</SectionTitle>
         <ListGroup>
           {ICON_LOOKS.map((look) => {
             const on = style === look.style && background === look.background;
