@@ -34,20 +34,20 @@ describe("seedDemoData", () => {
     expect(snapshot(db)).toEqual(first);
 
     expect(first.tx).toBeGreaterThan(150);
-    expect(db.select({ n: count() }).from(accounts).get()?.n).toBe(4);
+    expect(db.select({ n: count() }).from(accounts).get()?.n).toBe(5);
     expect(db.select({ n: count() }).from(budgets).get()?.n).toBe(5);
     expect(db.select({ n: count() }).from(categories).get()?.n).toBe(27);
-    expect(getSetting(db, "display_currency")).toBe("INR");
-    expect(listRates(db)).toHaveLength(1);
+    expect(getSetting(db, "display_currency")).toBe("USD");
+    expect(listRates(db)).toHaveLength(2);
     expect(
       listRules(db)
         .map((r) => r.title)
         .sort(),
     ).toEqual([
       "Cash top-up",
+      "Cleaner",
       "Cloud storage",
       "Gym",
-      "House help",
       "Netflix",
       "Rent",
       "Spotify",

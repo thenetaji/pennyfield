@@ -50,7 +50,56 @@ import { seedDefaults } from "./seed";
 import type { Db } from "./types";
 
 const MONTHS_OF_HISTORY = 6;
-const rupees = (amount: number) => Math.round(amount * 100);
+
+/** "us" (the default) spends dollars with a euro and a rupee account on the side; "india" spends rupees. */
+export type DemoRegion = "us" | "india";
+
+/** The US names for the Indian demo's merchants, accounts, people and notes. */
+const US_NAMES: Record<string, string> = {
+  "HDFC Savings": "Chase Checking",
+  "ICICI Credit Card": "Amex Gold",
+  "Wise USD": "Revolut EUR",
+  "House help": "Cleaner",
+  "Mutual fund dividend": "Index fund dividend",
+  BigBasket: "Whole Foods",
+  Blinkit: "Instacart",
+  Zepto: "Trader Joe's",
+  "Reliance Fresh": "Costco",
+  Swiggy: "DoorDash",
+  Zomato: "Uber Eats",
+  "Chai Point": "Pret A Manger",
+  "Third Wave Coffee": "Blue Bottle Coffee",
+  Ola: "Lyft",
+  "Namma Metro": "Metro",
+  Rapido: "Lime",
+  "Indian Oil Petrol Pump": "Shell",
+  "BESCOM Electricity": "PG&E Electricity",
+  "Airtel Postpaid": "Verizon",
+  "ACT Broadband": "Xfinity Internet",
+  Myntra: "Zara",
+  Decathlon: "Nike",
+  Croma: "Best Buy",
+  "Apollo Pharmacy": "CVS Pharmacy",
+  "PVR Cinemas": "AMC Theatres",
+  "IndiGo flight BLR to DEL": "Delta flight to New York",
+  "Diwali trip": "Thanksgiving trip",
+  "Gift for Amma": "Gift for Mom",
+  "Reliance Smart": "Target",
+  "Barbeque Nation": "The Cheesecake Factory",
+  "Withdraw to India": "Move to Chase",
+  Rahul: "Sam",
+  Priya: "Maya",
+  Amit: "Leo",
+  "Goa trip": "Lisbon trip",
+  "Goa flights": "Lisbon flights",
+};
+
+let region: DemoRegion = "us";
+const local = (text: string) => (region === "us" ? (US_NAMES[text] ?? text) : text);
+/** An amount in minor units: rupees as written, or dollars (`usd`, else the rupee amount at 25 to the dollar, which keeps US prices believable). */
+const money = (inr: number, usd?: number) =>
+  Math.round((region === "us" ? (usd ?? inr / 25) : inr) * 100);
+const homeCurrency = () => (region === "us" ? "USD" : "INR");
 
 function mulberry32(seed: number): () => number {
   let a = seed;
@@ -93,8 +142,9 @@ function clearDemoData(db: Db): void {
   db.delete(accounts).run();
 }
 
-/** Roughly six months of realistic INR data for an Indian user. Clears existing ledger data first. */
-export function seedDemoData(db: Db, now = Date.now()): void {
+/** Roughly six months of realistic data, in dollars by default. Clears existing ledger data first. */
+export function seedDemoData(db: Db, now = Date.now(), demoRegion: DemoRegion = "us"): void {
+  region = demoRegion;
   db.transaction((tx) => {
     seedDefaults(tx, now);
     clearDemoData(tx);
@@ -127,10 +177,10 @@ function populate(db: Db, now: number): void {
   };
   const bank = open(
     {
-      name: "HDFC Savings",
+      name: local("HDFC Savings"),
       type: "bank",
-      currency: "INR",
-      openingBalance: rupees(85000),
+      currency: homeCurrency(),
+      openingBalance: money(85000, 4200),
       color: "blue",
       isDefault: true,
     },
@@ -140,17 +190,17 @@ function populate(db: Db, now: number): void {
     {
       name: "Cash",
       type: "cash",
-      currency: "INR",
-      openingBalance: rupees(6000),
+      currency: homeCurrency(),
+      openingBalance: money(6000, 180),
       color: "green",
     },
     "demo-account-cash",
   );
   const card = open(
     {
-      name: "ICICI Credit Card",
+      name: local("ICICI Credit Card"),
       type: "card",
-      currency: "INR",
+      currency: homeCurrency(),
       openingBalance: 0,
       color: "orange",
     },
@@ -158,14 +208,28 @@ function populate(db: Db, now: number): void {
   );
   const usd = open(
     {
-      name: "Wise USD",
+      name: local("Wise USD"),
       type: "bank",
-      currency: "USD",
+      currency: region === "us" ? "EUR" : "USD",
       openingBalance: 120000,
       color: "indigo",
     },
     "demo-account-usd",
   );
+  // The US demo also keeps rupees at home, to show a third currency.
+  const inr =
+    region === "us"
+      ? open(
+          {
+            name: "HDFC Savings",
+            type: "bank",
+            currency: "INR",
+            openingBalance: 8_500_000,
+            color: "blue",
+          },
+          "demo-account-inr",
+        )
+      : null;
 
   const stamp = (key: DateKey, hour: number, minute: number) =>
     keyToLocalMs(key, hour, minute);
@@ -180,7 +244,12 @@ function populate(db: Db, now: number): void {
     const { hour = rng.int(8, 21), minute = rng.int(0, 59), ...rest } = input;
     return createTransaction(
       db,
-      { ...rest, occurredAt: stamp(key, hour, minute) },
+      {
+        ...rest,
+        title: rest.title === undefined ? undefined : local(rest.title),
+        memo: rest.memo === undefined ? undefined : local(rest.memo),
+        occurredAt: stamp(key, hour, minute),
+      },
       now,
     );
   };
@@ -195,19 +264,20 @@ function populate(db: Db, now: number): void {
     });
   };
 
-  setSetting(db, "display_currency", "INR");
+  setSetting(db, "display_currency", homeCurrency());
   setSetting(db, "onboarding_done", true);
   setSetting(db, "guide_seen", true);
   setSetting(db, "last_account_id", bank.id);
   setSetting(db, "pockets", [
-    { accountId: cash.id, amount: 600_000, fromAccountId: bank.id },
+    { accountId: cash.id, amount: money(6000, 150), fromAccountId: bank.id },
   ]);
   setRate(db, "USD", "INR", 84.5, now);
+  if (region === "us") setRate(db, "EUR", "USD", 1.08, now);
 
   const rules: [string, number, number, string, string, number][] = [
-    ["Rent", rupees(32000), 5, "Housing", bank.id, 9],
-    ["Netflix", rupees(649), 5, "Subscriptions", card.id, 9],
-    ["Spotify", rupees(119), 12, "Subscriptions", card.id, 9],
+    ["Rent", money(32000, 1850), 5, "Housing", bank.id, 9],
+    ["Netflix", money(649, 15.49), 5, "Subscriptions", card.id, 9],
+    ["Spotify", money(119, 11.99), 12, "Subscriptions", card.id, 9],
   ];
   for (const [title, amount, day, category, accountId] of rules) {
     const rule = createRule(
@@ -237,7 +307,7 @@ function populate(db: Db, now: number): void {
     {
       kind: "transfer",
       title: "Cash top-up",
-      amount: rupees(5000),
+      amount: money(5000, 200),
       accountId: bank.id,
       transferAccountId: cash.id,
       frequency: "monthly",
@@ -254,8 +324,8 @@ function populate(db: Db, now: number): void {
     db,
     {
       kind: "expense",
-      title: "House help",
-      amount: rupees(1200),
+      title: local("House help"),
+      amount: money(1200, 90),
       accountId: cash.id,
       categoryId: categoryOf("Housing"),
       frequency: "weekly",
@@ -269,7 +339,7 @@ function populate(db: Db, now: number): void {
     {
       kind: "expense",
       title: "Cloud storage",
-      amount: rupees(2900),
+      amount: money(2900, 99),
       accountId: card.id,
       categoryId: categoryOf("Subscriptions"),
       frequency: "yearly",
@@ -289,7 +359,7 @@ function populate(db: Db, now: number): void {
       {
         kind: "expense",
         title: "Gym",
-        amount: rupees(1800),
+        amount: money(1800, 45),
         accountId: card.id,
         categoryId: categoryOf("Health"),
         frequency: "monthly",
@@ -314,7 +384,7 @@ function populate(db: Db, now: number): void {
       kind: "income",
       title: "Salary",
       memo: "Acme Technologies",
-      amount: rupees(145000),
+      amount: money(145000, 5200),
       accountId: bank.id,
       categoryId: categoryOf("Salary"),
       hour: 10,
@@ -325,7 +395,7 @@ function populate(db: Db, now: number): void {
         kind: "income",
         title: "Freelance invoice",
         memo: `Website project ${m === 1 ? "milestone 1" : "final"}`,
-        amount: rupees(18000),
+        amount: money(18000, 900),
         accountId: bank.id,
         categoryId: categoryOf("Freelance"),
       });
@@ -333,7 +403,7 @@ function populate(db: Db, now: number): void {
       add(at(20), {
         kind: "income",
         title: "Mutual fund dividend",
-        amount: rupees(2340),
+        amount: money(2340, 85),
         accountId: bank.id,
         categoryId: categoryOf("Investments"),
       });
@@ -342,7 +412,7 @@ function populate(db: Db, now: number): void {
       kind: "transfer",
       title: "",
       memo: "Credit card bill",
-      amount: rupees(20000),
+      amount: money(20000, 1200),
       accountId: bank.id,
       transferAccountId: card.id,
       hour: 11,
@@ -359,7 +429,7 @@ function populate(db: Db, now: number): void {
       add(at(rng.int(1, 28)), {
         kind: "expense",
         title,
-        amount: rupees(rng.int(low, high)) + (rng.chance(0.4) ? 5000 : 0),
+        amount: money(rng.int(low, high)) + (rng.chance(0.4) ? money(50) : 0),
         accountId: rng.chance(0.6) ? card.id : bank.id,
         categoryId: categoryOf("Groceries"),
       });
@@ -378,7 +448,7 @@ function populate(db: Db, now: number): void {
       add(at(rng.int(1, 28)), {
         kind: "expense",
         title,
-        amount: rupees(
+        amount: money(
           rng.int(
             title === "Chai Point" ? 60 : 160,
             title === "Starbucks" ? 520 : 680,
@@ -399,7 +469,7 @@ function populate(db: Db, now: number): void {
       add(at(rng.int(1, 28)), {
         kind: "expense",
         title,
-        amount: rupees(
+        amount: money(
           rng.int(
             title === "Namma Metro" ? 30 : 110,
             title === "Namma Metro" ? 60 : 460,
@@ -413,7 +483,7 @@ function populate(db: Db, now: number): void {
       add(at(rng.int(1, 28)), {
         kind: "expense",
         title: "Indian Oil Petrol Pump",
-        amount: rupees(rng.int(1400, 2600)),
+        amount: money(rng.int(1400, 2600)),
         accountId: card.id,
         categoryId: categoryOf("Transport"),
         memo: i === 0 ? "Full tank" : "",
@@ -423,21 +493,21 @@ function populate(db: Db, now: number): void {
     add(at(8), {
       kind: "expense",
       title: "BESCOM Electricity",
-      amount: rupees(rng.int(1600, 2900)),
+      amount: money(rng.int(1600, 2900)),
       accountId: bank.id,
       categoryId: categoryOf("Bills"),
     });
     add(at(10), {
       kind: "expense",
       title: "Airtel Postpaid",
-      amount: rupees(599),
+      amount: money(599, 65),
       accountId: bank.id,
       categoryId: categoryOf("Bills"),
     });
     add(at(11), {
       kind: "expense",
       title: "ACT Broadband",
-      amount: rupees(1049),
+      amount: money(1049, 70),
       accountId: bank.id,
       categoryId: categoryOf("Bills"),
     });
@@ -446,7 +516,7 @@ function populate(db: Db, now: number): void {
       add(at(rng.int(1, 28)), {
         kind: "expense",
         title: rng.pick(["Amazon", "Myntra", "Decathlon", "Croma"]),
-        amount: rupees(rng.int(450, 4800)),
+        amount: money(rng.int(450, 4800)),
         accountId: card.id,
         categoryId: categoryOf("Shopping"),
         memo: rng.chance(0.3) ? "Gift for Amma" : "",
@@ -456,7 +526,7 @@ function populate(db: Db, now: number): void {
       add(at(rng.int(1, 28)), {
         kind: "expense",
         title: "Apollo Pharmacy",
-        amount: rupees(rng.int(180, 1400)),
+        amount: money(rng.int(180, 1400)),
         accountId: cash.id,
         categoryId: categoryOf("Health"),
       });
@@ -464,7 +534,7 @@ function populate(db: Db, now: number): void {
       add(at(rng.int(1, 28)), {
         kind: "expense",
         title: "PVR Cinemas",
-        amount: rupees(rng.int(500, 1100)),
+        amount: money(rng.int(500, 1100)),
         accountId: card.id,
         categoryId: categoryOf("Entertainment"),
         memo: "Movie night",
@@ -473,7 +543,7 @@ function populate(db: Db, now: number): void {
       add(at(22), {
         kind: "expense",
         title: "IndiGo flight BLR to DEL",
-        amount: rupees(6840),
+        amount: money(6840, 340),
         accountId: card.id,
         categoryId: categoryOf("Travel"),
         memo: "Diwali trip",
@@ -482,7 +552,7 @@ function populate(db: Db, now: number): void {
       add(at(14), {
         kind: "expense",
         title: "Coursera subscription",
-        amount: rupees(3499),
+        amount: money(3499, 49),
         accountId: card.id,
         categoryId: categoryOf("Education"),
       });
@@ -494,37 +564,37 @@ function populate(db: Db, now: number): void {
     kind: "expense",
     title: "Reliance Smart",
     memo: "Monthly stock up",
-    amount: rupees(3240),
+    amount: money(3240),
     accountId: card.id,
     categoryId: null,
     splits: [
-      { categoryId: categoryOf("Groceries"), amount: rupees(2480) },
-      { categoryId: categoryOf("Personal"), amount: rupees(760) },
+      { categoryId: categoryOf("Groceries"), amount: money(2480) },
+      { categoryId: categoryOf("Personal"), amount: money(760) },
     ],
   });
   add(splitDay(3, 16), {
     kind: "expense",
     title: "Barbeque Nation",
     memo: "Anniversary",
-    amount: rupees(4150),
+    amount: money(4150),
     accountId: card.id,
     categoryId: null,
     splits: [
-      { categoryId: categoryOf("Food & Drink"), amount: rupees(3650) },
-      { categoryId: categoryOf("Entertainment"), amount: rupees(500) },
+      { categoryId: categoryOf("Food & Drink"), amount: money(3650) },
+      { categoryId: categoryOf("Entertainment"), amount: money(500) },
     ],
   });
   pin(
     add(splitDay(MONTHS_OF_HISTORY - 1, 2), {
       kind: "expense",
       title: "Amazon",
-      amount: rupees(5890),
+      amount: money(5890),
       accountId: card.id,
       categoryId: null,
       splits: [
-        { categoryId: categoryOf("Shopping"), amount: rupees(3990) },
-        { categoryId: categoryOf("Education"), amount: rupees(1200) },
-        { categoryId: categoryOf("Personal"), amount: rupees(700) },
+        { categoryId: categoryOf("Shopping"), amount: money(3990) },
+        { categoryId: categoryOf("Education"), amount: money(1200) },
+        { categoryId: categoryOf("Personal"), amount: money(700) },
       ],
     }),
     "demo-split",
@@ -569,12 +639,29 @@ function populate(db: Db, now: number): void {
       title: "",
       memo: "Withdraw to India",
       amount: 20000,
-      transferAmount: rupees(20000 * 0.845),
+      transferAmount: region === "us" ? 21600 : money(20000 * 0.845),
       accountId: usd.id,
       transferAccountId: bank.id,
     }),
     "demo-transfer",
   );
+
+  if (inr) {
+    add(addDays(firstMonth, 70), {
+      kind: "expense",
+      title: "Airtel recharge",
+      amount: 29_900,
+      accountId: inr.id,
+      categoryId: categoryOf("Bills"),
+    });
+    add(addDays(firstMonth, 110), {
+      kind: "expense",
+      title: "Gift for parents",
+      amount: 1_000_000,
+      accountId: inr.id,
+      categoryId: categoryOf("Personal"),
+    });
+  }
 
   seedDemoBudgets(db, today, categoryOf, now);
 }
@@ -599,8 +686,8 @@ function seedDemoBudgets(
   ) => {
     const input = {
       name,
-      amount: rupees(1000),
-      currency: "INR",
+      amount: money(1000),
+      currency: homeCurrency(),
       period: "monthly" as const,
       startAnchor: 1,
       scope:
@@ -613,11 +700,14 @@ function seedDemoBudgets(
     deleteBudget(db, draft.id);
     if (!row) return;
     const rollover = rolloverFrom !== undefined;
+    // Limits are tuned in rupees; in dollars they are scaled and rounded to $5.
+    const major =
+      region === "us" ? Math.max(5, Math.round(amount(spent * 25) / 25 / 5) * 5) : amount(spent);
     db.insert(budgets)
       .values({
         ...row,
         id,
-        amount: rupees(amount(spent)),
+        amount: Math.round(major * 100),
         rollover,
         createdAt: rollover
           ? keyToLocalMs(addMonths(today, -rolloverFrom), 12)
@@ -633,7 +723,7 @@ function seedDemoBudgets(
   };
   const roundTo = (value: number, step: number) =>
     Math.max(step, Math.ceil(value / step) * step);
-  pinned("demo-budget-overall", "Monthly spending", () => 75000, []);
+  pinned("demo-budget-overall", "Monthly spending", (spent) => Math.max(75000, roundTo(spent * 1.5, 5000)), []);
   pinned(
     "demo-budget-food",
     undefined,
@@ -677,8 +767,9 @@ const DEMO_RECEIPT = `data:image/svg+xml;utf8,${encodeURIComponent(
  * Lending, tags and a receipt on top of the demo ledger: three people (Rahul owes, Priya is owed, Amit is settled),
  * two tags and fixed ids `demo-lent` and `demo-tagged`. Idempotent: does nothing when Rahul already exists.
  */
-export function seedDemoExtras(db: Db, now = Date.now()): void {
-  if (getPersonByName(db, "Rahul")) return;
+export function seedDemoExtras(db: Db, now = Date.now(), demoRegion: DemoRegion = region): void {
+  region = demoRegion;
+  if (getPersonByName(db, local("Rahul"))) return;
   const bank = db
     .select()
     .from(accounts)
@@ -687,45 +778,65 @@ export function seedDemoExtras(db: Db, now = Date.now()): void {
   if (!bank) return;
   const today = toDateKey(now);
   if (listAllInvestments(db).length === 0) {
+    const us = region === "us";
     const bond = createInvestment(
       db,
-      {
-        name: "Finnable Credit",
-        type: "bond",
-        issuer: "Finnable Credit",
-        platform: "Stable Bonds",
-        rating: "BBB+",
-        listed: true,
-        amount: 3_002_015,
-        rate: 10.75,
-        payout: "monthly",
-        buyDate: addDays(today, -40),
-        maturityDate: addMonths(today, 5),
-        fromAccountId: bank.id,
-        units: 3,
-        faceValue: 1_000_000,
-        cleanPrice: 1_000_973,
-        accruedAtBuy: -904,
-      },
+      us
+        ? {
+            name: "Ford Credit 2027",
+            type: "bond",
+            issuer: "Ford Motor Credit",
+            platform: "Fidelity",
+            rating: "BBB",
+            listed: true,
+            amount: 1_000_000,
+            rate: 6.8,
+            payout: "monthly",
+            buyDate: addDays(today, -40),
+            maturityDate: addMonths(today, 5),
+            fromAccountId: bank.id,
+            units: 10,
+            faceValue: 100_000,
+            cleanPrice: 99_980,
+            accruedAtBuy: 200,
+          }
+        : {
+            name: "Finnable Credit",
+            type: "bond",
+            issuer: "Finnable Credit",
+            platform: "Stable Bonds",
+            rating: "BBB+",
+            listed: true,
+            amount: 3_002_015,
+            rate: 10.75,
+            payout: "monthly",
+            buyDate: addDays(today, -40),
+            maturityDate: addMonths(today, 5),
+            fromAccountId: bank.id,
+            units: 3,
+            faceValue: 1_000_000,
+            cleanPrice: 1_000_973,
+            accruedAtBuy: -904,
+          },
       now,
     );
     setSchedule(db, bond.id, [
       ...[0, 1, 2, 3, 4].map((m) => ({
         dateKey: addMonths(addDays(today, -10), m),
         kind: "interest" as const,
-        amount: 27_123,
+        amount: us ? 5_667 : 27_123,
       })),
-      { dateKey: addMonths(today, 5), kind: "principal" as const, amount: 3_002_026 },
+      { dateKey: addMonths(today, 5), kind: "principal" as const, amount: us ? 1_000_000 : 3_002_026 },
     ]);
     createInvestment(
       db,
       {
-        name: "Shivalik SFB",
+        name: us ? "Ally 12-month CD" : "Shivalik SFB",
         type: "fd",
-        issuer: "Shivalik Small Finance Bank",
-        platform: "Stable Money",
-        amount: 2_000_000,
-        rate: 6,
+        issuer: us ? "Ally Bank" : "Shivalik Small Finance Bank",
+        platform: us ? "Ally" : "Stable Money",
+        amount: us ? 500_000 : 2_000_000,
+        rate: us ? 4.2 : 6,
         payout: "cumulative",
         buyDate: addDays(today, -1),
         maturityDate: addMonths(addDays(today, -1), 12),
@@ -743,9 +854,9 @@ export function seedDemoExtras(db: Db, now = Date.now()): void {
     db.insert(people).values(row).run();
     return row;
   };
-  const rahul = person("rahul", "Rahul");
-  const priya = person("priya", "Priya");
-  const amit = person("amit", "Amit");
+  const rahul = person("rahul", local("Rahul"));
+  const priya = person("priya", local("Priya"));
+  const amit = person("amit", local("Amit"));
 
   const lend = (
     kind: "lent" | "borrowed" | "repaid_to_me" | "repaid_by_me",
@@ -760,14 +871,14 @@ export function seedDemoExtras(db: Db, now = Date.now()): void {
         kind,
         personId,
         accountId: bank.id,
-        amount: rupees(rupeeAmount),
+        amount: money(rupeeAmount),
         occurredAt: at(daysAgo, 19),
-        memo,
+        memo: local(memo),
       },
       now,
     );
 
-  const goa = createTag(db, { name: "Goa trip", color: "teal" }, now);
+  const goa = createTag(db, { name: local("Goa trip"), color: "teal" }, now);
   const work = createTag(db, { name: "Work", color: "indigo" }, now);
   db.update(tags).set({ id: "demo-tag-goa" }).where(eq(tags.id, goa.id)).run();
   db.update(tags)
@@ -803,7 +914,7 @@ export function seedDemoExtras(db: Db, now = Date.now()): void {
     .orderBy(desc(transactions.occurredAt))
     .limit(40)
     .all()
-    .filter((row) => row.amount <= rupees(3000))
+    .filter((row) => row.amount <= money(3000))
     .slice(0, 7);
   spend.slice(0, 4).forEach((row) => setTransactionTags(db, row.id, [goa.id]));
   spend.slice(4).forEach((row) => setTransactionTags(db, row.id, [work.id]));

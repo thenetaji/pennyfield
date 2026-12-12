@@ -1,7 +1,7 @@
 import type { AccountRow, CategoryRow } from "@/db/schema";
 import { startSplit, type Draft } from "./logic";
 
-/** QA-only presets driven by `?dev=` on web and in development builds. */
+/** QA-only presets driven by `?dev=` on web and in development builds. Amounts suit the dollar demo. */
 export function applyDevPreset(
   draft: Draft,
   dev: string | undefined,
@@ -19,24 +19,24 @@ export function applyDevPreset(
       return {
         ...draft,
         kind: "expense",
-        amount: 34000,
-        title: "Sw",
+        amount: 1800,
+        title: "Do",
         memo: "Team lunch",
         categoryId: category("Food & Drink"),
       };
     case "split": {
-      const lines = startSplit(324000, category("Groceries"));
-      lines[0] = { ...lines[0]!, amount: 248000 };
+      const lines = startSplit(8100, category("Groceries"));
+      lines[0] = { ...lines[0]!, amount: 6200 };
       lines[1] = {
         ...lines[1]!,
         categoryId: category("Personal"),
-        amount: 50000,
+        amount: 1250,
       };
       return {
         ...draft,
         kind: "expense",
-        amount: 324000,
-        title: "Reliance Smart",
+        amount: 8100,
+        title: "Target",
         categoryId: null,
         splits: lines,
       };
@@ -50,7 +50,7 @@ export function applyDevPreset(
       return {
         ...draft,
         kind: "transfer",
-        amount: 800000,
+        amount: 20000,
         transferAccountId: foreign?.id ?? draft.transferAccountId,
         categoryId: null,
       };
@@ -59,8 +59,8 @@ export function applyDevPreset(
       return {
         ...draft,
         kind: "lent",
-        amount: 240000,
-        title: "Goa flights",
+        amount: 6000,
+        title: "Lisbon flights",
         personId: extras.personId,
         categoryId: null,
         splits: null,
@@ -69,8 +69,8 @@ export function applyDevPreset(
       return {
         ...draft,
         kind: "expense",
-        amount: 184000,
-        title: "Beach shack",
+        amount: 4600,
+        title: "Beach bar",
         memo: "Dinner with the group",
         categoryId: category("Food & Drink"),
         tagIds: extras.tagIds,
