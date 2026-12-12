@@ -151,7 +151,7 @@ export async function onboard(page, base, code) {
 }
 
 export async function seeded(page, base, mode) {
-  await open(page, base, `/?seed=${mode}`);
+  await open(page, base, `/?seed=${mode}&region=india`);
   // An empty install shows only the empty state (no hero, no Recent list).
   await expectText(page, mode === "empty" ? "No transactions yet" : "Recent");
 }
@@ -1352,7 +1352,7 @@ export const flows = [
         d.setMonth(d.getMonth() + offset);
         return d.toLocaleString("en-US", { month: "long" });
       };
-      await open(page, base, "/report/last?seed=demo");
+      await open(page, base, "/report/last?seed=demo&region=india");
       await expectText(page, "Spending by category");
       await expectText(page, `Spent in ${name(-1)}`);
       await tap(page, "Previous month");
@@ -1367,7 +1367,7 @@ export const flows = [
   {
     name: "Year in review and share",
     async run({ page, base }) {
-      await open(page, base, "/review/now?seed=demo");
+      await open(page, base, "/review/now?seed=demo&region=india");
       await expectText(page, "Year in review");
       await tap(page, "Next card", { last: false });
       await expectText(page, "In and out");

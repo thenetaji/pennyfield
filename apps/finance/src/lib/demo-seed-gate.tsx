@@ -44,15 +44,16 @@ function seedEmpty(db: Db): void {
   setSetting(db, "onboarding_done", true);
 }
 
-/** Web only: `?hide=1` also turns on Hide amounts; `?seed=demo` (populated) or `?seed=empty` (onboarded, no transactions) prepares a fresh database before the app renders. */
+/** Web only: `?hide=1` also turns on Hide amounts; `?seed=demo` (populated; `&region=india` for the rupee demo) or `?seed=empty` (onboarded, no transactions) prepares a fresh database before the app renders. */
 export function DemoSeedGate({ children }: { children: ReactNode }) {
   const db = useDb();
   useState(() => {
     const mode = requestedSeed();
     if (mode && !getSetting(db, "onboarding_done")) {
       if (mode === "demo") {
-        seedDemoData(db);
-        seedDemoExtras(db);
+        const region = new URLSearchParams(window.location.search).get("region") === "india" ? "india" : "us";
+        seedDemoData(db, Date.now(), region);
+        seedDemoExtras(db, Date.now(), region);
       } else seedEmpty(db);
       if (requestedHide()) setSetting(db, "hide_amounts", true);
       applyRequestedLook(db);

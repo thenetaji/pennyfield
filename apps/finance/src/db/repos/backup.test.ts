@@ -25,7 +25,7 @@ const NOW = Date.UTC(2026, 9, 6, 12);
 
 function demoWithExtras() {
   const db = createTestDb();
-  seedDemoData(db, NOW);
+  seedDemoData(db, NOW, "india");
   const [first] = db.select().from(accounts).all();
   if (!first) throw new Error("demo accounts expected");
   const goa = createTag(db, { name: "Goa", color: "cyan" });
