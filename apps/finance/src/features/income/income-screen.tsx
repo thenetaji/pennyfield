@@ -182,7 +182,7 @@ export function IncomeScreen() {
 
         <HeroWash>
           <View className="px-5 pb-5 pt-4">
-            <Text variant="footnote" tone="secondary" className="font-semibold uppercase tracking-[1.4px]">
+            <Text variant="footnote" tone="secondary" className="font-semibold">
               {`Income · ${selected?.label ?? ""}${selected?.key === money.todayKey.slice(0, 7) || selected?.key === money.todayKey.slice(0, 4) || selected?.key === `FY${fyStart(money.todayKey.slice(0, 7), startMonth)}` ? " so far" : ""}`}
             </Text>
             <View className="mt-2 flex-row items-end justify-between">

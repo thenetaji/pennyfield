@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { ScrollView } from "react-native";
 
 import { Chip, Pressable, Text } from "@studio/ui";
@@ -22,7 +23,16 @@ const KIND_LABEL: Record<TransactionKind, string> = {
 const QUICK_KINDS = ["expense", "income"] as const;
 
 /** Quick filters (type, memo, amount) plus any filter set in the sheet; Clear when something is on. */
-function FilterChips({ currency, locale }: { currency: string; locale?: string }) {
+function FilterChips({
+  currency,
+  locale,
+  leading,
+}: {
+  currency: string;
+  locale?: string;
+  /** A view switch drawn before the filters, in the same row. */
+  leading?: React.ReactNode;
+}) {
   const kinds = useActivityFilters((s) => s.kinds);
   const categoryId = useActivityFilters((s) => s.categoryId);
   const accountId = useActivityFilters((s) => s.accountId);
@@ -56,6 +66,7 @@ function FilterChips({ currency, locale }: { currency: string; locale?: string }
       contentContainerClassName="items-center gap-2 px-4 py-1"
       keyboardShouldPersistTaps="handled"
     >
+      {leading}
       {QUICK_KINDS.map((kind) => (
         <Chip
           key={kind}

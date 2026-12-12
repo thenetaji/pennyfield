@@ -125,7 +125,7 @@ function TideChart({
   const reduced = useReducedMotion();
   const [width, onLayout] = useChartWidth();
   const accent = colors.accent;
-  const labelFont = useChartFont(12, "semibold");
+  const labelFont = useChartFont(12, "medium");
   const [selected, setSelected] = React.useState<number | null>(null);
 
   const geo = React.useMemo(

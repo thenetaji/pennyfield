@@ -210,7 +210,7 @@ function TransactionRow({
   rightAction,
   leftAction,
 }: TransactionRowProps) {
-  const { colors, category } = useTokens();
+  const { colors, category, surfaceStyle } = useTokens();
   const swipeRef = React.useRef<SwipeableMethods>(null);
   const tone =
     kind === "income" || kind === "borrowed" || kind === "repaid_to_me"
@@ -294,7 +294,8 @@ function TransactionRow({
         onPress={onPress}
         onLongPress={onLongPress}
         scale={pressScale.row}
-        className="min-h-[52px] flex-row items-center bg-surface px-4 py-2"
+        className="min-h-[52px] flex-row items-center px-4 py-2"
+        style={{ backgroundColor: surfaceStyle.row }}
       >
         <IconTile icon={icon} color={color} splitBadge={split} />
         <View className="ml-3 mr-3 flex-1">

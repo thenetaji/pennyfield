@@ -59,25 +59,26 @@ function TransactionDayList({
   const [tracker] = React.useState(() => new EntryTracker());
   React.useMemo(() => tracker.sync(items.map((i) => i.id)), [tracker, items]);
   const sticky = React.useMemo(() => headerIndices(entries), [entries]);
-  const { colors } = useTokens();
+  const { surfaceStyle } = useTokens();
+  const border = surfaceStyle.border ? 1 : 0;
   const renderItem = React.useCallback(
     ({ item }: { item: ListEntry }) =>
       item.type === "header" ? (
         <DaySectionHeader
           label={item.label}
           total={item.total}
-          share={item.share}
           inset
         />
       ) : (
         <View
           className="mx-4 overflow-hidden"
           style={{
-            borderColor: colors.border,
-            borderLeftWidth: 1,
-            borderRightWidth: 1,
-            borderTopWidth: item.first ? 1 : 0,
-            borderBottomWidth: item.last ? 1 : 0,
+            borderColor: surfaceStyle.border ?? "transparent",
+            backgroundColor: surfaceStyle.card,
+            borderLeftWidth: border,
+            borderRightWidth: border,
+            borderTopWidth: item.first ? border : 0,
+            borderBottomWidth: item.last ? border : 0,
             borderTopLeftRadius: item.first ? RADIUS : 0,
             borderTopRightRadius: item.first ? RADIUS : 0,
             borderBottomLeftRadius: item.last ? RADIUS : 0,
@@ -93,7 +94,7 @@ function TransactionDayList({
           />
         </View>
       ),
-    [context, tracker, colors.border],
+    [context, tracker, surfaceStyle, border],
   );
   // Scroll once per requested day, as soon as that day's entries are loaded.
   const scrolledTo = React.useRef<string | null>(null);

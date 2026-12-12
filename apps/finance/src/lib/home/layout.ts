@@ -51,8 +51,25 @@ const PREVIOUS_DEFAULT_ORDER: readonly string[] = [
   "recent",
 ];
 
-export const DEFAULT_HOME_LAYOUT: readonly HomeSectionPref[] =
-  HOME_SECTION_IDS.map((id) => ({ id, visible: true }));
+/** Home stays short: what was spent, what's next, where the money sits. The rest can be turned on in Customize Home. */
+export const DEFAULT_HOME_LAYOUT: readonly HomeSectionPref[] = [
+  { id: "recent", visible: true },
+  { id: "bills", visible: true },
+  { id: "accounts", visible: true },
+  { id: "pockets", visible: true },
+  { id: "budgets", visible: false },
+  { id: "top_categories", visible: false },
+  { id: "week", visible: false },
+  { id: "quick_add", visible: false },
+];
+
+/** The long default (every section shown) before Home was cut down; `applyLookDefaults` moves it to the short one once. */
+export function isFullHomeLayout(layout: readonly HomeSectionPref[]): boolean {
+  return (
+    layout.length === HOME_SECTION_IDS.length &&
+    layout.every((s, i) => s.id === HOME_SECTION_IDS[i] && s.visible)
+  );
+}
 
 const isSectionId = (value: unknown): value is HomeSectionId =>
   typeof value === "string" &&
@@ -160,6 +177,10 @@ export function isDefaultHomeLayout(
 ): boolean {
   return (
     layout.length === DEFAULT_HOME_LAYOUT.length &&
-    layout.every((s, i) => s.id === DEFAULT_HOME_LAYOUT[i]?.id && s.visible)
+    layout.every(
+      (s, i) =>
+        s.id === DEFAULT_HOME_LAYOUT[i]?.id &&
+        s.visible === DEFAULT_HOME_LAYOUT[i]?.visible,
+    )
   );
 }

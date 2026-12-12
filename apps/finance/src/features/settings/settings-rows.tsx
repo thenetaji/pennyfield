@@ -4,7 +4,7 @@ import { StyleSheet, TextInput, View } from "react-native";
 
 import { useAccounts, useSetting } from "@/data/hooks";
 import { minorDigits } from "@studio/money";
-import { accentPresets, haptic, useTokens, type AccentPresetKey } from "@studio/theme";
+import { haptic, useTokens } from "@studio/theme";
 import {
   OptionPicker,
   Pressable,
@@ -28,17 +28,19 @@ export type RowSkin = {
   tertiary: string;
   surface: string;
   separator: string;
+  border: string | null;
   pressed: string;
   radius: number;
 };
 
 export function useRowSkin(): RowSkin {
-  const { colors } = useTokens();
+  const { colors, surfaceStyle } = useTokens();
   return {
     text: colors.text,
     secondary: colors.textSecondary,
     tertiary: colors.textTertiary,
-    surface: colors.surface,
+    surface: surfaceStyle.card,
+    border: surfaceStyle.border,
     separator: colors.separator,
     pressed: colors.fill,
     radius: 22,
@@ -50,7 +52,7 @@ export function SectionTitle({ title, skin }: { title: string; skin: RowSkin }) 
     <Text
       variant="footnote"
       accessibilityRole="header"
-      className="mb-2 px-1 font-semibold uppercase tracking-[1.4px]"
+      className="mb-2 px-1 font-semibold"
       style={{ color: skin.secondary }}
     >
       {title}
@@ -60,7 +62,12 @@ export function SectionTitle({ title, skin }: { title: string; skin: RowSkin }) 
 
 function Card({ skin, children }: { skin: RowSkin; children: React.ReactNode }) {
   return (
-    <View style={{ backgroundColor: skin.surface, borderRadius: skin.radius, overflow: "hidden" }}>
+    <View
+      style={[
+        { backgroundColor: skin.surface, borderRadius: skin.radius, overflow: "hidden" },
+        skin.border ? { borderWidth: 1, borderColor: skin.border } : null,
+      ]}
+    >
       {children}
     </View>
   );
@@ -87,15 +94,15 @@ export function RowCard({ skin, children }: { skin: RowSkin; children: React.Rea
   );
 }
 
-/** White symbol on a solid theme-colour tile, the leading mark of every row. */
+/** The leading mark of every row: a plain symbol on a grey tile. */
 export function IconTile({ name }: { name: string }) {
   const { colors } = useTokens();
   return (
     <View
       className="h-[30px] w-[30px] items-center justify-center rounded-[9px]"
-      style={{ backgroundColor: colors.accent }}
+      style={{ backgroundColor: colors.fill }}
     >
-      <SymbolIcon name={name} size={16} color={colors.onAccent} />
+      <SymbolIcon name={name} size={16} color={colors.text} />
     </View>
   );
 }
@@ -211,50 +218,6 @@ function HourlyPayRow({ skin }: { skin: RowSkin }) {
   );
 }
 
-const SWATCHES: readonly AccentPresetKey[] = ["violet", "emerald", "blue", "teal", "plum", "bronze", "ivory"];
-
-/** The theme colour as a row of swatches, so it changes in one tap. */
-function AccentRow({ skin }: { skin: RowSkin }) {
-  const { colors, isDark } = useTokens();
-  const [accent, setAccent] = useSetting("accent");
-  return (
-    <View className="px-4 py-3">
-      <View className="flex-row items-center gap-3.5">
-        <IconTile name="paintbrush.fill" />
-        <Text variant="body" className="flex-1" style={{ color: skin.text }}>
-          Colour
-        </Text>
-      </View>
-      <View className="mt-3 flex-row justify-between pl-[44px]">
-        {SWATCHES.map((key) => {
-          const selected = accent === key;
-          return (
-            <Pressable
-              key={key}
-              role="radio"
-              accessibilityLabel={key === "ivory" ? "Ink" : key}
-              accessibilityState={{ selected }}
-              hitSlop={4}
-              scale={0.9}
-              onPress={() => {
-                haptic("selection");
-                setAccent(key);
-              }}
-              className="h-9 w-9 items-center justify-center rounded-full"
-              style={{ borderWidth: 2, borderColor: selected ? colors.text : "transparent" }}
-            >
-              <View
-                className="h-7 w-7 rounded-full"
-                style={{ backgroundColor: accentPresets[key][isDark ? "dark" : "light"].accent }}
-              />
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
 /** One row of a group page, whichever kind it is. */
 export function GroupRow({
   row,
@@ -267,7 +230,6 @@ export function GroupRow({
 }) {
   const router = useRouter();
   if (row.custom === "hourly_pay") return <HourlyPayRow skin={skin} />;
-  if (row.custom === "accent") return <AccentRow skin={skin} />;
   if (row.toggle) return <ToggleRow row={row} skin={skin} />;
   return (
     <LinkRow

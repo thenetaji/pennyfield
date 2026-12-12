@@ -1,7 +1,7 @@
 import { View } from "react-native";
 
-import { SymbolIcon, Pressable, Text } from "@studio/ui";
-import { pressOpacity, useTokens } from "@studio/theme";
+import { Pressable, Text } from "@studio/ui";
+import { pressOpacity } from "@studio/theme";
 
 type HomeSectionHeaderProps = {
   title: string;
@@ -9,20 +9,18 @@ type HomeSectionHeaderProps = {
   onAction?: () => void;
 };
 
-/** Letter-spaced caps title with an "All ›" link. */
+/** Sentence-case block title with a quiet "See all" link. */
 function HomeSectionHeader({
   title,
   actionLabel,
   onAction,
 }: HomeSectionHeaderProps) {
-  const { colors } = useTokens();
   return (
-    <View className="flex-row items-baseline justify-between px-0.5 pb-2.5">
+    <View className="flex-row items-baseline justify-between px-1 pb-3">
       <Text
-        variant="footnote"
-        tone="secondary"
+        variant="headline"
         accessibilityRole="header"
-        className="font-semibold uppercase tracking-[1.4px]"
+        className="text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
       >
         {title}
       </Text>
@@ -34,35 +32,13 @@ function HomeSectionHeader({
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           onPress={onAction}
         >
-          <View className="flex-row items-center gap-0.5">
-            <Text variant="footnote" tone="accent" className="font-semibold">
-              {actionLabel}
-            </Text>
-            <SymbolIcon
-              name="chevron.right"
-              size={11}
-              color={colors.accentText}
-              weight="bold"
-            />
-          </View>
+          <Text variant="subhead" tone="accent" className="font-medium">
+            {actionLabel}
+          </Text>
         </Pressable>
       ) : null}
     </View>
   );
 }
 
-/** The question the next sections answer: quiet, so it guides the eye without competing with their titles. */
-function HomeChapter({ title }: { title: string }) {
-  return (
-    <Text
-      variant="caption"
-      tone="tertiary"
-      accessibilityRole="header"
-      className="px-0.5 pb-2 uppercase tracking-[0.7px]"
-    >
-      {title}
-    </Text>
-  );
-}
-
-export { HomeChapter, HomeSectionHeader };
+export { HomeSectionHeader };

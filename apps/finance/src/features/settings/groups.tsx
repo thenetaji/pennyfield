@@ -1,6 +1,5 @@
 import type { Href } from "expo-router";
 
-import type { AccentPresetKey } from "@studio/theme";
 import { useAccounts, useSetting } from "@/data/hooks";
 import type { RowDetail } from "@/db/repos/settings";
 import { backupTimeLabel } from "@/features/backup/format";
@@ -26,7 +25,7 @@ export type SettingRow = {
   picker?: PickerId;
   toggle?: { value: boolean; onChange: (next: boolean) => void };
   /** Replaced by a field on the page. */
-  custom?: "hourly_pay" | "accent";
+  custom?: "hourly_pay";
 };
 
 export type SettingGroup = {
@@ -61,16 +60,7 @@ export const MONTH_OPTIONS: readonly Option<number>[] = Array.from(
   (_, i) => ({ value: i + 1, label: ordinal(i + 1) }),
 );
 
-const THEME_LABELS = { system: "Auto", light: "Light", dark: "Dark" };
-const ACCENT_LABELS: Record<AccentPresetKey, string> = {
-  violet: "Violet",
-  emerald: "Emerald",
-  blue: "Blue",
-  teal: "Teal",
-  plum: "Plum",
-  bronze: "Bronze",
-  ivory: "Ink",
-};
+const LOOK_LABELS = { flat: "Flat", outline: "Outline", glass: "Glass", graphite: "Graphite" } as const;
 
 /** Every Settings row, in one place, so the list, More and the search show the same things. */
 export function useSettingGroups(): SettingGroup[] {
@@ -80,8 +70,7 @@ export function useSettingGroups(): SettingGroup[] {
   const [monthStart] = useSetting("month_start");
   const [defaultAccountId] = useSetting("default_account_id");
   const [archivedThrough] = useSetting("archived_through");
-  const [theme] = useSetting("theme");
-  const [accent] = useSetting("accent");
+  const [surfaceLook] = useSetting("surface_look");
   const [haptics, setHaptics] = useSetting("haptics");
   const [showDecimals, setShowDecimals] = useSetting("show_decimals");
   const [lockEnabled] = useSetting("lock_enabled");
@@ -90,7 +79,7 @@ export function useSettingGroups(): SettingGroup[] {
   const [rowDetail] = useSetting("row_detail");
   const [lastBackup] = useSetting("last_backup_at");
 
-  const look = `${ACCENT_LABELS[accent]}, ${THEME_LABELS[theme]}`;
+  const look = LOOK_LABELS[surfaceLook];
   const privacy =
     [lockEnabled && "Face ID", hideAmounts && "Hidden"]
       .filter(Boolean)
@@ -136,17 +125,10 @@ export function useSettingGroups(): SettingGroup[] {
       title: "App",
       rows: [
         {
-          key: "accent",
-          icon: "paintbrush.fill",
-          label: "Colour",
-          words: "theme color colour accent violet emerald blue teal",
-          custom: "accent",
-        },
-        {
           key: "appearance",
           icon: "sparkles",
           label: "Appearance",
-          words: "theme dark light color colour icon accent palette",
+          words: "theme look icon style",
           value: look,
           href: "/settings/appearance",
         },

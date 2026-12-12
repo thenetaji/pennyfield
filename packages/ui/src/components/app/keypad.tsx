@@ -98,21 +98,9 @@ function KeyCell({
   const isOperator = keyName === "-" || keyName === "+" || keyName === "=";
   const isDigit = !isOperator && keyName !== "backspace" && keyName !== ".";
   const isDigitLike = isDigit || keyName === ".";
-  // Digits on `elevated` with a rim so they read on true black; operators on the brass soft fill.
-  const base = isOperator
-    ? colors.accentSoft
-    : isDark
-      ? colors.elevated
-      : isDigitLike
-        ? colors.surface
-        : colors.fill;
-  const down = isDark
-    ? isOperator
-      ? "rgba(226,185,106,0.28)"
-      : "#26262A"
-    : isOperator
-      ? "rgba(201,162,79,0.28)"
-      : "#E4E1DA";
+  // Flat keys, one grey for all; only Save is filled with the accent.
+  const base = isDark ? colors.elevated : isDigitLike ? colors.surface : colors.fill;
+  const down = isDark ? colors.fill : "#E4E1DA";
   const saveFill = useTweenedColor(saveColor ?? colors.accent);
   const onSave = saveColor
     ? readableOn(saveFill, "#141210", "#FFFFFF")
@@ -172,8 +160,6 @@ function KeyCell({
       className="flex-1 items-center justify-center rounded-[12px]"
       style={{
         height,
-        borderWidth: isSave ? 0 : 1,
-        borderColor: colors.border,
         backgroundColor: isSave ? saveFill : pressed ? down : base,
         opacity: isSave ? (saveDisabled ? 0.4 : pressed ? 0.85 : 1) : 1,
       }}
@@ -202,7 +188,7 @@ function KeyCell({
       ) : (
         <Text
           variant="title1"
-          tone={isOperator ? "accent" : "default"}
+          tone="default"
           numeric
           maxFontSizeMultiplier={dynamicType.keypad}
           className="text-[28px] font-normal leading-[34px] tracking-normal"

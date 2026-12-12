@@ -160,7 +160,7 @@ function TransactionForm({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardInset();
-  const { colors, category } = useTokens();
+  const { colors } = useTokens();
   const actions = useActions();
   const settings = useSettings();
   const accountsAll = useAccounts({ includeArchived: true });
@@ -277,15 +277,8 @@ function TransactionForm({
     ["expense", "lent", "repaid_by_me", "transfer"].includes(draft.kind) &&
     !(isTransfer && draft.transferAccountId === fundingMain.id);
   const isLend = isLendingKind(draft.kind);
-  // The entry wears its kind: coral, mint, blue, brass.
-  const kindColor =
-    draft.kind === "expense"
-      ? colors.expense
-      : draft.kind === "income"
-        ? colors.income
-        : isTransfer
-          ? category.blue
-          : colors.accent;
+  // Monochrome: every kind uses the accent (white on the dark theme); the segment label says which kind it is.
+  const kindColor = colors.accent;
   const person = people.find((p) => p.id === draft.personId);
   // Ask reads the photo or sentence and shows cards to save; the empty form closes first.
   const fillWithAi = () => {

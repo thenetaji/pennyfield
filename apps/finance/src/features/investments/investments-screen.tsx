@@ -230,7 +230,7 @@ export function InvestmentsPage() {
     >
       <HeroWash>
         <View className="px-5 pb-5 pt-4">
-          <Text variant="footnote" tone="secondary" className="font-semibold uppercase tracking-[1.4px]">
+          <Text variant="footnote" tone="secondary" className="font-semibold">
             Invested
           </Text>
           <View className="mt-2 flex-row items-end justify-between">
@@ -294,7 +294,7 @@ export function InvestmentsPage() {
             {months.map((m, mi) => (
               <View key={m.key} className={mi > 0 ? "border-t border-border" : ""}>
                 <View className="flex-row items-baseline justify-between px-4 pb-1 pt-3">
-                  <Text variant="footnote" tone="secondary" className="font-semibold uppercase tracking-[1.2px]">
+                  <Text variant="footnote" tone="secondary" className="font-semibold">
                     {m.label}
                   </Text>
                   <Text variant="footnote" tone="income" numeric className="font-semibold">

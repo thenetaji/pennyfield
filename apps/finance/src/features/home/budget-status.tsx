@@ -145,7 +145,7 @@ function BudgetStatus({
     <View>
       <HomeSectionHeader
         title="Budgets"
-        actionLabel="All"
+        actionLabel="See all"
         onAction={() => router.navigate("/advanced/budgets")}
       />
       <Card className="overflow-hidden rounded-[20px] p-0">

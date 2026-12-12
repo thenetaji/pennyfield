@@ -114,6 +114,7 @@ export interface Backup {
 /** Settings that belong to this device and survive a restore. */
 export const DEVICE_SETTING_KEYS: readonly SettingKey[] = [
   "theme",
+  "surface_look",
   "icon_style",
   "icon_background",
   "home_layout",

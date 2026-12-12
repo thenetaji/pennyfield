@@ -122,5 +122,13 @@
   {"name": "review-share", "path": "/share-image?seed=demo&kind=year&ref=now&card=category", "waitFor": "Top category"},
   {"name": "review-share-hidden", "path": "/share-image?seed=demo&kind=year&ref=now&card=summary&hidden=1", "waitFor": "In summary"},
   {"name": "calendar", "path": "/calendar?seed=demo", "waitFor": "Current streak", "fullPage": true},
-  {"name": "calendar-empty", "path": "/calendar?seed=empty", "waitFor": "Current streak"}
+  {"name": "calendar-empty", "path": "/calendar?seed=empty", "waitFor": "Current streak"},
+  {"name": "cmp-home-flat", "path": "/?seed=demo&look=flat&icons=mono"},
+  {"name": "cmp-activity-flat", "path": "/activity?seed=demo&look=flat&icons=mono"},
+  {"name": "cmp-home-outline", "path": "/?seed=demo&look=outline&icons=mono"},
+  {"name": "cmp-activity-outline", "path": "/activity?seed=demo&look=outline&icons=mono"},
+  {"name": "cmp-home-glass", "path": "/?seed=demo&look=glass&icons=mono"},
+  {"name": "cmp-activity-glass", "path": "/activity?seed=demo&look=glass&icons=mono"},
+  {"name": "cmp-home-graphite", "path": "/?seed=demo&look=graphite&icons=mono"},
+  {"name": "cmp-activity-graphite", "path": "/activity?seed=demo&look=graphite&icons=mono"}
 ]

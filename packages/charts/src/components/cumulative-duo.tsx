@@ -160,9 +160,9 @@ function CumulativeDuo({
 }: CumulativeDuoProps) {
   const { colors } = useTokens();
   const [width, onLayout] = useChartWidth();
-  const labelFont = useChartFont(12, "semibold");
+  const labelFont = useChartFont(12, "medium");
   const nameFont = useChartFont(11, "semibold");
-  const axisFont = useChartFont(11, "medium");
+  const axisFont = useChartFont(11, "regular");
   const reduced = useReducedMotion();
   const [ownSelected, setOwnSelected] = React.useState<number | null>(null);
   const controlled = selectedIndex !== undefined;

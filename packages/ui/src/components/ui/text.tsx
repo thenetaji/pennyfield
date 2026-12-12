@@ -7,8 +7,8 @@ import { cn } from "../../lib/utils";
 import { dynamicType, roundedFamily, type TypeVariant } from "@studio/theme";
 
 const variantClass: Record<TypeVariant, string> = {
-  display: "text-[54px] leading-[60px] font-bold tracking-[-2.4px]",
-  hero: "text-[44px] leading-[50px] font-bold tracking-[-2px]",
+  display: "text-[54px] leading-[60px] font-semibold tracking-[-2px]",
+  hero: "text-[44px] leading-[50px] font-semibold tracking-[-1.6px]",
   amountEntry: "text-[44px] leading-[52px] font-semibold tracking-[-1px]",
   largeTitle: "text-[34px] leading-[41px] font-bold tracking-[-0.4px]",
   title1: "text-[28px] leading-[34px] font-bold tracking-[-0.3px]",

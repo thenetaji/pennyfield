@@ -1,7 +1,8 @@
+import * as React from "react";
 import { View } from "react-native";
 
 import { AppIcon } from "@studio/icons";
-import { Pressable, SegmentedControl, Text } from "@studio/ui";
+import { OptionPicker, Pressable, Text, type Option } from "@studio/ui";
 import type { PeriodType } from "@studio/dates";
 import { haptic, useTokens } from "@studio/theme";
 
@@ -58,7 +59,10 @@ function StepButton({
   );
 }
 
-/** Week | Month | Year | All | Custom, with a stepper row beneath (just the label for All). */
+/**
+ * One row: the period title between the steppers. Tapping the title picks Week, Month, Year, All or Custom;
+ * long-pressing it jumps back to the current period, and tapping a custom range edits it.
+ */
 function PeriodControls({
   type,
   label,
@@ -69,55 +73,64 @@ function PeriodControls({
   onJumpToCurrent,
   yearLabel = "Year",
 }: PeriodControlsProps) {
-  const custom = type === "custom";
+  const { colors } = useTokens();
+  const [picking, setPicking] = React.useState(false);
   const all = type === "all";
-  const tappable = custom || canForward;
+  const names: Record<PeriodChoice, string> = {
+    week: "Week",
+    month: "Month",
+    year: yearLabel,
+    all: "All time",
+    custom: "Custom",
+  };
+  const options: readonly Option<PeriodChoice>[] = TYPES.map((value) => ({
+    value,
+    label: names[value],
+  }));
   return (
-    <View>
-      <View className="px-4 pt-2">
-        <SegmentedControl
-          values={["Week", "Month", yearLabel, "All", "Custom"]}
-          selectedIndex={TYPES.indexOf(type)}
-          onChange={(index) => onType(TYPES[index] ?? "month")}
-          accessibilityLabel="Period"
-        />
-      </View>
+    <View className="flex-row items-center justify-between px-2 pt-1">
       {all ? (
-        <View className="h-11 justify-center pt-1">
-          <Text variant="headline" numberOfLines={1} className="text-center">
-            {label}
-          </Text>
-        </View>
+        <View className="h-11 w-11" />
       ) : (
-      <View className="flex-row items-center justify-between px-2 pt-1">
-        <StepButton
-          symbol="chevron.left"
-          label="Previous period"
-          onPress={() => onStep(-1)}
-        />
-        <Pressable
-          role={tappable ? "button" : undefined}
-          disabled={!tappable}
-          scale={1}
-          dimTo={0.6}
-          onPress={custom ? onEditCustom : onJumpToCurrent}
-          accessibilityLabel={
-            custom || !canForward ? label : `${label}, go to current period`
-          }
-          className="h-11 justify-center"
-        >
-          <Text variant="headline" numberOfLines={1} className="text-center">
-            {label}
-          </Text>
-        </Pressable>
+        <StepButton symbol="chevron.left" label="Previous period" onPress={() => onStep(-1)} />
+      )}
+      <Pressable
+        role="button"
+        scale={0.98}
+        dimTo={0.7}
+        onPress={() => {
+          haptic("selection");
+          if (type === "custom") onEditCustom();
+          else setPicking(true);
+        }}
+        onLongPress={type === "custom" ? () => setPicking(true) : onJumpToCurrent}
+        accessibilityLabel={`${label}, ${names[type]}`}
+        accessibilityHint="Changes the period"
+        className="h-11 min-w-0 flex-1 flex-row items-center justify-center gap-1"
+      >
+        <Text variant="headline" numberOfLines={1}>
+          {label}
+        </Text>
+        <AppIcon name="chevron.down" size={12} color={colors.textTertiary} />
+      </Pressable>
+      {all ? (
+        <View className="h-11 w-11" />
+      ) : (
         <StepButton
           symbol="chevron.right"
           label="Next period"
           disabled={!canForward}
           onPress={() => onStep(1)}
         />
-      </View>
       )}
+      <OptionPicker
+        visible={picking}
+        title="Period"
+        options={options}
+        selected={type}
+        onSelect={(value) => onType(value)}
+        onClose={() => setPicking(false)}
+      />
     </View>
   );
 }

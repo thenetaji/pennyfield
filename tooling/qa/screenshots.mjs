@@ -27,7 +27,8 @@ const log = [];
 let failed = false;
 const browser = await chromium.launch();
 try {
-  for (const scheme of ["light", "dark"]) {
+  // SHOTS_SCHEMES=dark renders one scheme only.
+  for (const scheme of process.env.SHOTS_SCHEMES?.split(",") ?? ["light", "dark"]) {
     for (const route of routes) {
       const context = await browser.newContext({
         viewport: { width: 393, height: route.height ?? 852 },

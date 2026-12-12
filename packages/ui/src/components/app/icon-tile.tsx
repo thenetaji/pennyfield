@@ -36,7 +36,13 @@ function IconTile({
     treatment === "glyph-only"
       ? mono ? colors.accent : category[color]
       : mono ? colors.tile : ink[color];
-  const spec = tileSpec(treatment, tone);
+  // Monochrome treatments ignore the category colour: the label colour on a grey tile, or on its own.
+  const spec =
+    treatment === "mono"
+      ? { kind: "plain" as const, iconScale: 0.56, icon: colors.text, base: colors.fill }
+      : treatment === "mono-glyph"
+        ? { kind: "none" as const, iconScale: 0.62, icon: colors.text }
+        : tileSpec(treatment, tone);
   const glyph = Math.round(size * spec.iconScale);
   const radius = tileRadius(size);
   const glyphNode = (
