@@ -56,7 +56,7 @@ function AppIconPicker() {
       <View className="px-4">
         <View
           className="flex-row flex-wrap rounded-[20px] px-2 py-4"
-          style={{ backgroundColor: surfaceStyle.card, borderWidth: 1, borderColor: surfaceStyle.border }}
+          style={{ backgroundColor: surfaceStyle.card, borderWidth: 1, borderColor: surfaceStyle.border ?? colors.border }}
         >
           {APP_ICONS.map((icon) => {
             const on = icon.name === current;

@@ -1,8 +1,8 @@
-# Finance
+# Pennyfield (apps/finance)
 
-A local-first expense tracker for iPhone. It has Dime's calm interface plus the depth Dime lacks: title and memo, split transactions, charts and breakdowns, budgets, recurring payments, multiple accounts and currencies.
+The app's developer notes. What Pennyfield does and how to install it are in the [main README](../../README.md).
 
-"Finance" is a working name. The shortlist and how each name was checked are in `docs/SPEC.md` §Name. Renaming means changing `app.json` → `expo.name` and `APP_NAME` in `apps/finance/src/constants/app.ts`.
+The folder and package are still called `finance`; the app's name comes from `app.json` → `expo.name` and `APP_NAME` in `src/constants/app.ts`.
 
 ## Run it on your iPhone
 
@@ -31,7 +31,7 @@ This needs a login to the Expo account in `app.json`. Only apps with the same `v
 
 If you fork this, change `owner`, `extra.eas.projectId` and `updates.url` in `app.json`, or remove `updates`. Otherwise your builds receive this project's updates.
 
-## What's in v1
+## What was in v1
 
 | Area | Features |
 |---|---|
@@ -48,11 +48,11 @@ If you fork this, change `owner`, `extra.eas.projectId` and `updates.url` in `ap
 
 - `docs/SPEC.md`: the product and design contract (screens, data model, tokens, copy).
 - `docs/RESEARCH.md`: what users praise and hate in Dime, Cashew and the best trackers.
-- `../../docs/CONVENTIONS.md`: engineering rules (studio-wide).
+- `../../docs/CONVENTIONS.md`: engineering rules for the whole repo.
 - `../../docs/DEV.md`: commands and repository layout.
 - `docs/QA.md`: the screen-by-screen checklist.
 - Stack: Expo SDK 57, expo-router with native tabs, TypeScript strict, Uniwind + React Native Reusables, expo-sqlite + Drizzle, Skia charts, Reanimated, FlashList.
-- `pnpm verify` (from the root) runs typecheck, lint, tests and the iOS bundle for everything. `pnpm screenshots --app finance` renders every screen in light and dark for review.
+- `pnpm verify` (from the root) runs typecheck, lint, tests and the iOS bundle for everything. `pnpm screenshots --app finance` renders every screen for review (`SHOTS_SCHEMES=dark` for dark only).
 
 ## Before the App Store
 
