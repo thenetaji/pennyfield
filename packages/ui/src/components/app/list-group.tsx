@@ -53,7 +53,7 @@ function ListRow({
       accessibilityLabel={
         hasSwitch ? undefined : [label, value].filter(Boolean).join(", ")
       }
-      className="min-h-[52px] flex-row items-center bg-surface px-4 py-2 active:bg-fill"
+      className="min-h-[52px] flex-row items-center px-4 py-2 active:bg-fill"
     >
       {icon ? (
         <View className="mr-3">
@@ -124,7 +124,7 @@ type ListGroupProps = {
 };
 
 function ListGroup({ header, footer, children }: ListGroupProps) {
-  const { colors } = useTokens();
+  const { surfaceStyle } = useTokens();
   const items = React.Children.toArray(children).filter(
     React.isValidElement,
   ) as React.ReactElement<ListRowInjectedProps>[];
@@ -141,8 +141,11 @@ function ListGroup({ header, footer, children }: ListGroupProps) {
         </Text>
       ) : null}
       <View
-        className="overflow-hidden rounded-[18px] bg-surface"
-        style={{ borderWidth: 1, borderColor: colors.border }}
+        className="overflow-hidden rounded-[18px]"
+        style={[
+          { backgroundColor: surfaceStyle.card },
+          surfaceStyle.border ? { borderWidth: 1, borderColor: surfaceStyle.border } : null,
+        ]}
       >
         {items.map((item, index) =>
           React.cloneElement(item, { showSeparator: index < items.length - 1 }),

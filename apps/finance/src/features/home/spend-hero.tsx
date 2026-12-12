@@ -331,8 +331,9 @@ function SpendHero({
           {symbol ? (
             <Text
               variant="display"
-              className="mr-px text-[44px] font-semibold tracking-[-0.9px]"
-              style={{ marginTop: 3 }}
+              tone="secondary"
+              className="mr-0.5 text-[32px] font-medium"
+              style={{ marginTop: 9 }}
             >
               {symbol}
             </Text>

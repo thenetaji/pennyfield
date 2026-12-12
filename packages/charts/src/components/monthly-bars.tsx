@@ -141,8 +141,8 @@ function MonthlyBars({
 }: MonthlyBarsProps) {
   const { colors } = useTokens();
   const [width, onLayout] = useChartWidth();
-  const font = useChartFont(11, "medium");
-  const labelFont = useChartFont(12, "semibold");
+  const font = useChartFont(11, "regular");
+  const labelFont = useChartFont(12, "medium");
   const [scrub, setScrub] = React.useState<number | null>(null);
   const count = data.length;
   const baseline = LANE + height;

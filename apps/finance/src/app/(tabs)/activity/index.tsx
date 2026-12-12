@@ -9,7 +9,7 @@ import {
   HeaderButton,
   EmptyState,
   Pressable,
-  SegmentedControl,
+  Chip,
   Text,
 } from "@studio/ui";
 import { CalendarView } from "@/features/calendar/calendar-view";
@@ -52,7 +52,7 @@ import {
   type Period,
 } from "@studio/dates";
 import { convertWithRates, formatMoney, minorDigits } from "@studio/money";
-import { haptic, useTokens } from "@studio/theme";
+import { haptic } from "@studio/theme";
 
 const ALL = "all";
 const ALL_TIME = { from: "0000-01-01", to: "9999-12-31" };
@@ -329,17 +329,19 @@ function ActivityPage({ active }: { active: boolean }) {
           }}
         />
       )}
-      <FilterChips currency={money.displayCurrency} locale={money.locale} />
-      {items.length > 0 && !transferOnly ? (
-        <View className="px-4">
-          <SegmentedControl
-            values={["Days", "Merchants"]}
-            selectedIndex={byMerchant ? 1 : 0}
-            onChange={(i) => setByMerchant(i === 1)}
-            accessibilityLabel="Group by"
-          />
-        </View>
-      ) : null}
+      <FilterChips
+        currency={money.displayCurrency}
+        locale={money.locale}
+        leading={
+          items.length > 0 && !transferOnly ? (
+            <Chip
+              label="By merchant"
+              selected={byMerchant}
+              onPress={() => setByMerchant((v) => !v)}
+            />
+          ) : null
+        }
+      />
     </View>
   );
 
@@ -468,7 +470,6 @@ let lastPage = 0;
 export default function Activity() {
   const router = useRouter();
   const { page: pageParam } = useLocalSearchParams<{ page?: string }>();
-  const { colors } = useTokens();
   const [page, setPage] = React.useState(lastPage);
   const [width, setWidth] = React.useState(0);
   const scroller = React.useRef<ScrollView>(null);
@@ -519,7 +520,7 @@ export default function Activity() {
           }}
         />
       ) : null}
-      <View className="flex-row gap-6 px-5 pb-1 pt-1" accessibilityRole="tablist">
+      <View className="flex-row gap-5 px-5 pb-2 pt-1" accessibilityRole="tablist">
         {["Activity", "Investments"].map((title, i) => (
           <Pressable
             key={title}
@@ -531,13 +532,13 @@ export default function Activity() {
               go(i, true);
             }}
           >
-            <Text variant="title2" tone={page === i ? "default" : "tertiary"} className="font-bold">
+            <Text
+              variant="headline"
+              tone={page === i ? "default" : "tertiary"}
+              className="text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
+            >
               {title}
             </Text>
-            <View
-              className="mt-1.5 h-[3px] w-6 rounded-full"
-              style={{ backgroundColor: page === i ? colors.accent : "transparent" }}
-            />
           </Pressable>
         ))}
       </View>

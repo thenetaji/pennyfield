@@ -12,8 +12,12 @@ type SectionHeaderProps = {
 
 function SectionHeader({ title, actionLabel, onAction }: SectionHeaderProps) {
   return (
-    <View className="flex-row items-center justify-between px-4 pb-2 pt-6">
-      <Text variant="headline" accessibilityRole="header">
+    <View className="flex-row items-baseline justify-between px-5 pb-3 pt-8">
+      <Text
+        variant="headline"
+        accessibilityRole="header"
+        className="text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
+      >
         {title}
       </Text>
       {actionLabel ? (
@@ -25,7 +29,7 @@ function SectionHeader({ title, actionLabel, onAction }: SectionHeaderProps) {
           onPress={onAction}
           className="justify-center"
         >
-          <Text variant="callout" tone="accent">
+          <Text variant="subhead" tone="accent" className="font-medium">
             {actionLabel}
           </Text>
         </Pressable>

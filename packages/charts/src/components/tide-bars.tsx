@@ -118,7 +118,7 @@ function TideBars({
   const { colors, isDark } = useTokens();
   const reduced = useReducedMotion();
   const [width, onLayout] = useChartWidth();
-  const labelFont = useChartFont(12, "semibold");
+  const labelFont = useChartFont(12, "medium");
   const [selected, setSelected] = React.useState<number | null>(null);
   const count = bars.length;
   const shown = selected !== null && selected < count ? selected : null;

@@ -3,9 +3,9 @@ import "../global.css";
 import { PortalHost } from "@rn-primitives/portal";
 import {
   applyThemePreference,
-  followWebColorScheme,
   setAccent,
   setCategoryMode,
+  setSurfaceLook,
   setHapticsEnabled,
   setPalette,
   useTokens,
@@ -48,7 +48,10 @@ const subscribeProvider = (listener: () => void) => {
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 SplashScreen.setOptions({ duration: 200, fade: true });
-followWebColorScheme();
+// Pennyfield is dark only, in one monochrome palette: white for actions, greys for categories.
+applyThemePreference("dark");
+setAccent("ivory");
+setCategoryMode("mono");
 
 export const unstable_settings = { anchor: "(tabs)" };
 
@@ -125,25 +128,17 @@ function Navigator() {
   useAutoBackup();
   useIconPrefsSync();
   const { colors } = useTokens();
-  const [theme] = useSetting("theme");
-  const [accent] = useSetting("accent");
   const [palette] = useSetting("palette");
-  const [categoryColors] = useSetting("category_colors");
+  const [surfaceLook] = useSetting("surface_look");
   const [haptics] = useSetting("haptics");
   const [onboardingDone] = useSetting("onboarding_done");
 
   useEffect(() => {
-    applyThemePreference(theme);
-  }, [theme]);
-  useEffect(() => {
-    setAccent(accent);
-  }, [accent]);
-  useEffect(() => {
     setPalette(palette);
   }, [palette]);
   useEffect(() => {
-    setCategoryMode(categoryColors);
-  }, [categoryColors]);
+    setSurfaceLook(surfaceLook);
+  }, [surfaceLook]);
   useEffect(() => {
     setHapticsEnabled(haptics);
   }, [haptics]);

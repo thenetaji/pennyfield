@@ -84,7 +84,7 @@ describe("moveHomeSection", () => {
   it("swaps neighbours and ignores moves past either end", () => {
     const moved = moveHomeSection(DEFAULT_HOME_LAYOUT, 2, -1);
     expect(moved.slice(1, 3).map((s) => s.id)).toEqual([
-      "top_categories",
+      "accounts",
       "bills",
     ]);
     expect(moveHomeSection(DEFAULT_HOME_LAYOUT, 0, -1)).toEqual(

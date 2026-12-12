@@ -28,10 +28,11 @@ function SearchField({
   onChange: (text: string) => void;
   skin: RowSkin;
 }) {
+  const { colors } = useTokens();
   return (
     <View
       className="mx-4 h-11 flex-row items-center gap-2 px-3"
-      style={{ backgroundColor: skin.surface, borderRadius: 14 }}
+      style={{ backgroundColor: colors.fill, borderRadius: 14 }}
     >
       <SymbolIcon name="magnifyingglass" size={15} color={skin.tertiary} />
       <TextInput
@@ -74,7 +75,7 @@ function GroupList({ groups, skin }: { groups: readonly SettingGroup[]; skin: Ro
 export function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTokens();
+  const { colors, surfaceStyle } = useTokens();
   const all = useSettingGroups();
   const groups = all.filter((g) => g.id !== "more");
   const [query, setQuery] = React.useState("");
@@ -131,11 +132,13 @@ export function SettingsScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.bg }}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[colors.accentSoft, colors.bg]}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: 360 }}
-      />
+      {surfaceStyle.glow ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[surfaceStyle.glow, colors.bg]}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, height: 360 }}
+        />
+      ) : null}
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"

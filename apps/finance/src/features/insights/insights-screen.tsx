@@ -134,13 +134,13 @@ function chapterOfParam(section: string | undefined): Chapter | null {
   return CHAPTERS.find((c) => c === section) ?? null;
 }
 
+/** Opens a group of cards: one level above the cards' own `SectionHeader` titles. */
 function ChapterLabel({ title }: { title: string }) {
   return (
     <Text
-      variant="caption"
-      tone="tertiary"
+      variant="title2"
       accessibilityRole="header"
-      className="px-4 pt-7 uppercase tracking-[0.7px]"
+      className="px-5 pt-12 text-[26px] font-bold leading-[31px] tracking-[-0.5px]"
     >
       {title}
     </Text>
@@ -623,7 +623,6 @@ export default function InsightsScreen() {
                 </Stagger>
               ) : null}
               <Stagger index={1}>
-                <ChapterLabel title="Spending" />
                 <SectionHeader
                   title={breakdownTitle(by, kind)}
                   actionLabel={kind === "expense" ? "See as map" : undefined}

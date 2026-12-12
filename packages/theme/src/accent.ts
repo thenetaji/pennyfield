@@ -11,22 +11,27 @@ import {
   monoCategoryColors,
   palettePreset,
   palettes,
+  setActiveSurfaceLook,
+  surfaceLookPreset,
   withAlpha,
   type AccentPresetKey,
   type CategoryMode,
   type PaletteKey,
+  type SurfaceLook,
 } from "./tokens";
 
 type Look = {
   accent: AccentPresetKey;
   palette: PaletteKey;
   categories: CategoryMode;
+  surface: SurfaceLook;
 };
 
 let current: Look = {
   accent: accentPreset,
   palette: palettePreset,
   categories: "mono",
+  surface: surfaceLookPreset,
 };
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
@@ -36,6 +41,7 @@ const subscribe = (listener: () => void) => {
 
 /** Pushes the current accent and palette into the JS tokens and the CSS variables behind the class names. */
 function apply(): void {
+  setActiveSurfaceLook(current.surface);
   configureTheme({ accentPreset: current.accent, palette: current.palette });
   for (const scheme of ["light", "dark"] as const) {
     const a = accentPresets[current.accent][scheme];
@@ -117,5 +123,20 @@ export function usePalette(): PaletteKey {
     subscribe,
     () => current.palette,
     () => current.palette,
+  );
+}
+
+/** Switch how cards and the top of each tab are drawn. */
+export function setSurfaceLook(look: SurfaceLook): void {
+  if (look === current.surface) return;
+  current = { ...current, surface: look };
+  apply();
+}
+
+export function useSurfaceLook(): SurfaceLook {
+  return useSyncExternalStore(
+    subscribe,
+    () => current.surface,
+    () => current.surface,
   );
 }

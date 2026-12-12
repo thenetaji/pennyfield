@@ -64,7 +64,10 @@ function HomeTopBar() {
   const greeting = useGreeting();
   const [hidden, setHidden] = useAmountsHidden();
   return (
-    <SafeAreaView edges={["top"]} style={{ backgroundColor: washTop(colors) }}>
+    <SafeAreaView
+      edges={["top"]}
+      style={{ backgroundColor: washTop(colors) }}
+    >
       <View className="h-11 flex-row items-center justify-between px-4">
         <Text
           variant="subhead"

@@ -14,6 +14,7 @@ import {
   SYNC_PROVIDER_IDS,
 } from "./settings";
 import { categories, settings } from "../schema";
+import { HOME_SECTION_IDS } from "@/lib/home/layout";
 import { seedDefaults } from "../seed";
 
 describe("settings", () => {
@@ -23,6 +24,7 @@ describe("settings", () => {
         "display_currency",
         "theme",
         "palette",
+        "surface_look",
         "category_colors",
         "accent",
         "haptics",
@@ -95,7 +97,7 @@ describe("settings", () => {
   it("survives corrupt stored JSON", () => {
     const db = createTestDb({ seed: false });
     db.insert(settings).values({ key: "theme", value: "{oops" }).run();
-    expect(getSetting(db, "theme")).toBe("system");
+    expect(getSetting(db, "theme")).toBe("dark");
   });
 
   it("repairs a stored Home layout from an older or newer build", () => {
@@ -189,7 +191,7 @@ describe("feature settings", () => {
     const db = createTestDb();
     expect(getAllSettings(db)).toMatchObject({
       icon_style: "phosphor-fill",
-      icon_background: "soft",
+      icon_background: "mono",
       hide_amounts: false,
       reminder_daily_enabled: false,
       reminder_daily_time: "21:00",
@@ -236,7 +238,7 @@ describe("feature settings", () => {
     expect(getSetting(db, "accent")).toBe("violet");
     expect(getSetting(db, "palette")).toBe("system");
     expect(getSetting(db, "icon_style")).toBe("phosphor-fill");
-    expect(getSetting(db, "icon_background")).toBe("soft");
+    expect(getSetting(db, "icon_background")).toBe("mono");
   });
 
   it("falls back to the default for stored values that are no longer valid", () => {
@@ -250,7 +252,7 @@ describe("feature settings", () => {
       ])
       .run();
     expect(getSetting(db, "icon_style")).toBe("phosphor-fill");
-    expect(getSetting(db, "icon_background")).toBe("soft");
+    expect(getSetting(db, "icon_background")).toBe("mono");
     expect(getSetting(db, "sync_provider")).toBe("none");
     expect(getSetting(db, "reminder_daily_time")).toBe("21:00");
   });
@@ -264,10 +266,24 @@ describe("applyLookDefaults", () => {
     setSetting(db, "category_colors", "mono");
     applyLookDefaults(db);
     expect(getSetting(db, "accent")).toBe("violet");
-    expect(getSetting(db, "icon_background")).toBe("soft");
+    expect(getSetting(db, "icon_background")).toBe("mono");
     expect(getSetting(db, "category_colors")).toBe("colour");
     setSetting(db, "accent", "ivory");
     applyLookDefaults(db);
     expect(getSetting(db, "accent")).toBe("ivory");
+  });
+
+  it("moves an untouched full Home to the short one and coloured tiles to Mono, once", () => {
+    const db = createTestDb({ seed: false });
+    const full = HOME_SECTION_IDS.map((id) => ({ id, visible: true }));
+    setSetting(db, "look_version", 3);
+    setSetting(db, "icon_background", "solid");
+    setSetting(db, "home_layout", full);
+    applyLookDefaults(db);
+    expect(getSetting(db, "home_layout")).toEqual(DEFAULT_SETTINGS.home_layout);
+    expect(getSetting(db, "icon_background")).toBe("mono");
+    setSetting(db, "home_layout", full);
+    applyLookDefaults(db);
+    expect(getSetting(db, "home_layout")).toEqual(full);
   });
 });

@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useTokens, washTop } from "@studio/theme";
+import { useTokens } from "@studio/theme";
 import { useRouter } from "expo-router";
 import * as React from "react";
 
@@ -60,7 +60,7 @@ const GAP_BETWEEN = "mt-10";
 
 export default function Home() {
   const router = useRouter();
-  const { colors } = useTokens();
+  const { colors, surfaceStyle } = useTokens();
   const reveal = useScrollReveal();
   const money = useMoneyContext({ relativeDays: true });
   const today = useTodayKey();
@@ -205,7 +205,7 @@ export default function Home() {
           <>
             <HomeSectionHeader
               title="Recent"
-              actionLabel="All"
+              actionLabel="See all"
               onAction={() =>
                 router.push({ pathname: "/activity", params: { now: "1" } })
               }
@@ -227,11 +227,13 @@ export default function Home() {
 
   return (
     <View className="flex-1 bg-bg">
-      <LinearGradient
-        pointerEvents="none"
-        colors={[washTop(colors), colors.bg]}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: 420 }}
-      />
+      {surfaceStyle.glow ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[surfaceStyle.glow, colors.bg]}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, height: 420 }}
+        />
+      ) : null}
       <HomeTopBar />
       <ScrollView
         contentContainerClassName="px-4 pb-28"

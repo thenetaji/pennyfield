@@ -448,8 +448,8 @@ export type TypeStyle = {
 };
 
 export const typeScale = {
-  display: { size: 54, line: 60, weight: "700", tracking: -2.4 },
-  hero: { size: 44, line: 50, weight: "700", tracking: -2 },
+  display: { size: 54, line: 60, weight: "600", tracking: -2 },
+  hero: { size: 44, line: 50, weight: "600", tracking: -1.6 },
   amountEntry: { size: 44, line: 52, weight: "600", tracking: -1 },
   largeTitle: { size: 34, line: 41, weight: "700", tracking: -0.4 },
   title1: { size: 28, line: 34, weight: "700", tracking: -0.3 },
@@ -522,15 +522,50 @@ export function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
+/**
+ * How cards separate from the black page. Flat: no card at all. Outline: black cards with a hairline edge.
+ * Glass: a soft glow behind the top of the page and translucent cards with an edge. Graphite: cool near-black cards.
+ */
+export type SurfaceLook = "flat" | "outline" | "glass" | "graphite";
+export const surfaceLooks: readonly SurfaceLook[] = ["flat", "outline", "glass", "graphite"];
+export const surfaceLookPreset: SurfaceLook = "glass";
+
+export type SurfaceStyle = {
+  /** Behind cards and grouped rows. */
+  card: string;
+  /** Opaque fill for rows that slide over swipe actions. */
+  row: string;
+  /** Card edge, or null for none. */
+  border: string | null;
+  /** Colour at the very top of a tab, fading into the page; null for a plain page. */
+  glow: string | null;
+};
+
+export function surfaceStyle(
+  look: SurfaceLook,
+  colors: { bg: string; surface: string },
+  scheme: Scheme,
+): SurfaceStyle {
+  if (scheme === "light") return { card: colors.surface, row: colors.surface, border: null, glow: null };
+  switch (look) {
+    case "outline":
+      return { card: colors.bg, row: colors.bg, border: "rgba(255,255,255,0.10)", glow: null };
+    case "glass":
+      return { card: "rgba(255,255,255,0.05)", row: "#0D0E11", border: "rgba(255,255,255,0.08)", glow: "#1A1E27" };
+    case "graphite":
+      return { card: "#111318", row: "#111318", border: null, glow: null };
+    default:
+      return { card: colors.bg, row: colors.bg, border: null, glow: null };
+  }
+}
+
+let activeSurfaceLook: SurfaceLook = surfaceLookPreset;
+/** Called by `setSurfaceLook`; `washTop` reads it so every tinted header follows the look. */
+export function setActiveSurfaceLook(look: SurfaceLook): void {
+  activeSurfaceLook = look;
+}
+
 /** The soft accent laid over the page, as one solid colour: where a tinted top meets a header bar. */
-export function washTop(colors: { accentSoft: string; bg: string }): string {
-  const soft = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(colors.accentSoft);
-  const base = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colors.bg);
-  if (!soft || !base) return colors.bg;
-  const a = Number(soft[4]);
-  const mix = (i: number) =>
-    Math.round(Number(soft[i]) * a + parseInt(base[i] as string, 16) * (1 - a))
-      .toString(16)
-      .padStart(2, "0");
-  return `#${mix(1)}${mix(2)}${mix(3)}`;
+export function washTop(colors: { bg: string }): string {
+  return activeSurfaceLook === "glass" ? "#1A1E27" : colors.bg;
 }

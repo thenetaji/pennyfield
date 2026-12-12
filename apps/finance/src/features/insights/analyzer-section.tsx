@@ -398,7 +398,7 @@ function LeaksCard({
   const extra = rows.reduce((t, l) => t + l.amount - l.usual, 0);
   return (
     <Card className="mx-4 overflow-hidden p-0">
-      {rows.map((l, i) => (
+      {rows.map((l) => (
         <Pressable
           key={l.key}
           role="button"
@@ -418,10 +418,11 @@ function LeaksCard({
             })
           }
           className="flex-row items-center gap-3 px-4 py-3 active:bg-fill"
-          style={{
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: colors.separator,
-          }}
+          style={
+            rows.length > 1
+              ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }
+              : null
+          }
         >
           <IconTile
             icon={l.category?.icon ?? "tag"}
@@ -432,9 +433,7 @@ function LeaksCard({
               {l.title}
             </Text>
             <Text variant="footnote" tone="secondary" numeric numberOfLines={1}>
-              {l.usual > 0
-                ? `${money(l.amount)} · usually ${money(l.usual)}`
-                : `${money(l.amount)} · new this month`}
+              {l.usual > 0 ? `Usually ${money(l.usual)}` : "New this month"}
               {l.count > 1 ? ` · ${l.count} times` : ""}
             </Text>
           </View>
@@ -443,14 +442,16 @@ function LeaksCard({
           </Text>
         </Pressable>
       ))}
-      <View className="flex-row items-center justify-between px-4 py-3">
-        <Text variant="footnote" tone="secondary">
-          Above your usual
-        </Text>
-        <Text variant="headline" numeric style={{ color: colors.warning }}>
-          {`+${money(extra)}`}
-        </Text>
-      </View>
+      {rows.length > 1 ? (
+        <View className="flex-row items-center justify-between px-4 py-3">
+          <Text variant="footnote" tone="secondary">
+            Total above usual
+          </Text>
+          <Text variant="headline" numeric style={{ color: colors.warning }}>
+            {`+${money(extra)}`}
+          </Text>
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -507,7 +508,11 @@ function UnlabelledRow({
 
 function GroupLabel({ children }: { children: string }) {
   return (
-    <Text variant="footnote" tone="secondary" className="px-8 pb-1.5 pt-4">
+    <Text
+      variant="headline"
+      accessibilityRole="header"
+      className="px-5 pb-3 pt-8 text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
+    >
       {children}
     </Text>
   );
@@ -561,7 +566,7 @@ function AnalyzerSection({
       <UnlabelledRow analyzer={analyzer} money={money} />
       {leakCount > 0 ? (
         <>
-          <GroupLabel>{`Where it leaked ${leakMonth}`}</GroupLabel>
+          <GroupLabel>{`Above usual ${leakMonth}`}</GroupLabel>
           <LeaksCard analyzer={analyzer} money={money} />
         </>
       ) : null}

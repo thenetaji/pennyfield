@@ -5,7 +5,7 @@ import { useTokens } from "@studio/theme";
 export default function TabsLayout() {
   const { colors } = useTokens();
   return (
-    <NativeTabs tintColor={colors.accent}>
+    <NativeTabs tintColor={colors.text} minimizeBehavior="onScrollDown">
       <NativeTabs.Trigger name="(home)">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />

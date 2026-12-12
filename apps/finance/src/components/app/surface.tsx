@@ -2,10 +2,10 @@ import * as React from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import { View, type ViewProps } from "react-native";
 
-import { useTokens, washTop } from "@studio/theme";
+import { useTokens } from "@studio/theme";
 import { Amount, Pressable, Text, cn } from "@studio/ui";
 
-/** Small letter-spaced caps label that names a block ("YOUR PORTFOLIO"). */
+/** Names a block in sentence case ("Your portfolio"), matching `SectionHeader`. */
 export function Eyebrow({
   children,
   trailing,
@@ -17,13 +17,12 @@ export function Eyebrow({
 }) {
   return (
     <View
-      className={cn("flex-row items-center justify-between px-5 pb-2 pt-6", className)}
+      className={cn("flex-row items-baseline justify-between px-5 pb-3 pt-8", className)}
     >
       <Text
-        variant="footnote"
-        tone="secondary"
+        variant="headline"
         accessibilityRole="header"
-        className="font-semibold uppercase tracking-[1.4px]"
+        className="text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
       >
         {children}
       </Text>
@@ -32,22 +31,16 @@ export function Eyebrow({
   );
 }
 
-/** The white card that holds a screen's hero, set off from the grey page. */
+/** The card that holds a screen's hero, drawn in the current surface style. */
 export function HeroWash({ children, className }: { children: React.ReactNode; className?: string }) {
-  const { isDark } = useTokens();
+  const { surfaceStyle } = useTokens();
   return (
     <View
-      className={cn("mx-4 mt-2 overflow-hidden rounded-[24px] bg-surface", className)}
-      style={
-        isDark
-          ? null
-          : {
-              shadowColor: "#14120E",
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.06,
-              shadowRadius: 18,
-            }
-      }
+      className={cn("mx-4 mt-2 overflow-hidden rounded-[24px]", className)}
+      style={[
+        { backgroundColor: surfaceStyle.card },
+        surfaceStyle.border ? { borderWidth: 1, borderColor: surfaceStyle.border } : null,
+      ]}
     >
       {children}
     </View>
@@ -71,7 +64,7 @@ export function StatHero({
       <Text
         variant="footnote"
         tone="secondary"
-        className="font-semibold uppercase tracking-[1.4px]"
+        className="font-semibold"
       >
         {label}
       </Text>
@@ -105,11 +98,13 @@ export function ChangePill({ text, positive }: { text: string; positive: boolean
 
 /** White rounded panel on the grey page, no border; rows inside separate with hairlines. */
 export function Panel({ className, style, onPress, ...props }: ViewProps & { onPress?: () => void }) {
-  const { isDark } = useTokens();
+  const { isDark, surfaceStyle } = useTokens();
   const body = (
     <View
-      className={cn("mx-4 overflow-hidden rounded-[22px] bg-surface", className)}
+      className={cn("mx-4 overflow-hidden rounded-[22px]", className)}
       style={[
+        { backgroundColor: surfaceStyle.card },
+        surfaceStyle.border ? { borderWidth: 1, borderColor: surfaceStyle.border } : null,
         isDark
           ? null
           : {
@@ -134,11 +129,12 @@ export function Panel({ className, style, onPress, ...props }: ViewProps & { onP
 
 /** Light wash of the theme colour behind the top of a tab, fading into the page. Put it first in the screen. */
 export function TopWash() {
-  const { colors } = useTokens();
+  const { colors, surfaceStyle } = useTokens();
+  if (!surfaceStyle.glow) return null;
   return (
     <LinearGradient
       pointerEvents="none"
-      colors={[washTop(colors), colors.bg]}
+      colors={[surfaceStyle.glow, colors.bg]}
       style={{ position: "absolute", top: 0, left: 0, right: 0, height: 420 }}
     />
   );

@@ -110,8 +110,8 @@ function SpendCurve({
   const { colors } = useTokens();
   const reduced = useReducedMotion();
   const [width, onLayout] = useChartWidth();
-  const font = useChartFont(11, "medium");
-  const labelFont = useChartFont(12, "semibold");
+  const font = useChartFont(11, "regular");
+  const labelFont = useChartFont(12, "medium");
   const [selected, setSelected] = React.useState<number | null>(null);
   const tint = color ?? colors.accent;
   const total = LANE + height + AXIS;

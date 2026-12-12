@@ -123,8 +123,8 @@ function TrendLine({
 }: TrendLineProps) {
   const { colors } = useTokens();
   const [width, onLayout] = useChartWidth();
-  const font = useChartFont(11, "medium");
-  const labelFont = useChartFont(12, "semibold");
+  const font = useChartFont(11, "regular");
+  const labelFont = useChartFont(12, "medium");
   const grow = useGrow(motion.durations.draw);
   const plotWidth = Math.max(0, width - GUTTER);
   const top = LANE;

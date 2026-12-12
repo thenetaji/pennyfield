@@ -56,7 +56,7 @@ function UpcomingBills({
     <View>
       <HomeSectionHeader
         title="Upcoming bills"
-        actionLabel="All"
+        actionLabel="See all"
         onAction={() => router.push("/recurring")}
       />
       <Card className="overflow-hidden rounded-[20px] p-0">
@@ -88,15 +88,13 @@ function UpcomingBills({
                 })
               }
               className="min-h-[62px] flex-row items-center gap-3 px-4 py-3"
-              style={
-                index > 0
-                  ? {
-                      borderTopWidth: StyleSheet.hairlineWidth * 2,
-                      borderTopColor: colors.separator,
-                    }
-                  : null
-              }
             >
+              {index > 0 ? (
+                <View
+                  className="absolute right-0 top-0"
+                  style={{ left: 66, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }}
+                />
+              ) : null}
               <IconTile
                 icon={cat?.icon ?? "arrow.triangle.2.circlepath"}
                 color={(cat?.color ?? "gray") as CategoryColorKey}

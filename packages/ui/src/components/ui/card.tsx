@@ -12,13 +12,14 @@ const lightShadow = {
 } as const;
 
 function Card({ className, style, ...props }: ViewProps) {
-  const { isDark, colors } = useTokens();
+  const { isDark, surfaceStyle } = useTokens();
   return (
     <View
       className={cn("overflow-hidden rounded-[18px] bg-surface p-4", className)}
       style={[
-        { borderWidth: 1, borderColor: colors.border },
         isDark ? null : lightShadow,
+        { backgroundColor: surfaceStyle.card },
+        surfaceStyle.border ? { borderWidth: 1, borderColor: surfaceStyle.border } : null,
         style,
       ]}
       {...props}

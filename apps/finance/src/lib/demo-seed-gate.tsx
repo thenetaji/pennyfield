@@ -4,8 +4,9 @@ import { Platform } from "react-native";
 import { useDb } from "@/db/context";
 import { seedDemoData, seedDemoExtras } from "@/db/dev-seed";
 import { createAccount } from "@/db/repos/accounts";
-import { getSetting, setSetting } from "@/db/repos/settings";
+import { getSetting, ICON_BACKGROUNDS, setSetting } from "@/db/repos/settings";
 import type { Db } from "@/db/types";
+import { surfaceLooks } from "@studio/theme";
 
 type SeedMode = "demo" | "empty";
 
@@ -18,6 +19,19 @@ function requestedSeed(): SeedMode | null {
 function requestedHide(): boolean {
   if (Platform.OS !== "web" || typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("hide") === "1";
+}
+
+/** `?look=`, `?icons=` (an icon background) and `?iconStyle=` pick the look for screenshot comparisons. */
+function applyRequestedLook(db: Db): void {
+  const params = new URLSearchParams(window.location.search);
+  const look = params.get("look");
+  const surface = surfaceLooks.find((l) => l === look);
+  if (surface) setSetting(db, "surface_look", surface);
+  const icons = params.get("icons");
+  const background = ICON_BACKGROUNDS.find((b) => b === icons);
+  if (background) setSetting(db, "icon_background", background);
+  const style = params.get("iconStyle");
+  if (style === "lucide" || style === "phosphor-fill") setSetting(db, "icon_style", style);
 }
 
 function seedEmpty(db: Db): void {
@@ -45,6 +59,7 @@ export function DemoSeedGate({ children }: { children: ReactNode }) {
         seedDemoExtras(db);
       } else seedEmpty(db);
       if (requestedHide()) setSetting(db, "hide_amounts", true);
+      applyRequestedLook(db);
     }
     return true;
   });

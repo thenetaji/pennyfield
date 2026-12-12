@@ -246,13 +246,13 @@ export function InvestmentDetailScreen() {
           <Text
             variant="footnote"
             tone={detail.status === "due" ? "warning" : "secondary"}
-            className="font-semibold uppercase tracking-[1.4px]"
+            className="font-semibold"
           >
             {investmentLine(detail, needBy)}
           </Text>
           <View className="mt-4 flex-row items-center">
             <View className="flex-1">
-              <Text variant="caption" tone="secondary" className="uppercase tracking-[1.2px]">
+              <Text variant="caption" tone="secondary">
                 You put in
               </Text>
               <Text variant="title2" tone="expense" numeric className="mt-1">
@@ -270,7 +270,7 @@ export function InvestmentDetailScreen() {
               </View>
             ) : null}
             <View className="flex-1 items-end">
-              <Text variant="caption" tone="secondary" className="uppercase tracking-[1.2px]">
+              <Text variant="caption" tone="secondary">
                 You get back
               </Text>
               <Text variant="title2" tone="income" numeric className="mt-1">
@@ -286,7 +286,7 @@ export function InvestmentDetailScreen() {
           className="mx-4 mt-4 flex-row items-center justify-center rounded-[14px] py-2.5"
           style={{ backgroundColor: colors.fill }}
         >
-          <Text variant="footnote" tone="secondary" className="font-semibold uppercase tracking-[1.2px]">
+          <Text variant="footnote" tone="secondary" className="font-semibold">
             {backDone === 0
               ? `${lines.length} payouts ahead`
               : `${backDone} of ${lines.length} paid so far`}

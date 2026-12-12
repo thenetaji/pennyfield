@@ -14,10 +14,13 @@ import {
   type AccentPresetKey,
   type CategoryMode,
   type PaletteKey,
+  type SurfaceLook,
+  surfaceLooks,
 } from "@studio/theme";
 import { normalizePockets, type Pocket } from "./pockets";
 import {
   DEFAULT_HOME_LAYOUT,
+  isFullHomeLayout,
   normalizeHomeLayout,
   type HomeSectionPref,
 } from "@/lib/home/layout";
@@ -64,6 +67,8 @@ export interface SettingsMap {
   palette: PaletteKey;
   /** Categories in shades of the theme's hue (default) or in colour. */
   category_colors: CategoryMode;
+  /** How cards and the top of each tab are drawn. */
+  surface_look: SurfaceLook;
   haptics: boolean;
   show_decimals: boolean;
   week_start: 1 | 7;
@@ -140,8 +145,8 @@ export type SettingKey = keyof SettingsMap;
 
 export const DEFAULT_SETTINGS: Readonly<SettingsMap> = {
   display_currency: "USD",
-  theme: "system",
-  accent: "violet",
+  theme: "dark",
+  accent: "ivory",
   palette: "system",
   haptics: true,
   show_decimals: false,
@@ -157,8 +162,9 @@ export const DEFAULT_SETTINGS: Readonly<SettingsMap> = {
   schema_seeded: false,
   recent_searches: [],
   icon_style: "phosphor-fill",
-  icon_background: "soft",
-  category_colors: "colour",
+  icon_background: "mono",
+  category_colors: "mono",
+  surface_look: "glass",
   home_layout: DEFAULT_HOME_LAYOUT.map((s) => ({ ...s })),
   pockets: [],
   hide_amounts: false,
@@ -192,7 +198,9 @@ export const DEFAULT_SETTINGS: Readonly<SettingsMap> = {
   auto_backup_error: null,
 };
 
-const LOOK_VERSION = 3;
+const LOOK_VERSION = 4;
+/** The version whose step moved settings off `PREVIOUS_LOOK`; later steps must not repeat it. */
+const PREVIOUS_LOOK_VERSION = 3;
 
 /** The defaults each look replaced; a setting still on its old default moves to the new one. Values no longer offered fall back to their defaults when read. */
 const PREVIOUS_LOOK: Partial<SettingsMap> = {
@@ -205,6 +213,7 @@ const ENUMS: Partial<Record<SettingKey, readonly unknown[]>> = {
   accent: Object.keys(accentPresets),
   palette: Object.keys(palettes),
   category_colors: ["mono", "colour"],
+  surface_look: surfaceLooks,
   icon_style: ICON_STYLES,
   icon_background: ICON_BACKGROUNDS,
   sync_provider: SYNC_PROVIDER_IDS,
@@ -290,11 +299,20 @@ export function insertMissingDefaults(db: Db): void {
 
 /** Moves installs that never changed their look to the current defaults, once. */
 export function applyLookDefaults(db: Db): void {
-  if (getSetting(db, "look_version") >= LOOK_VERSION) return;
-  for (const [key, old] of Object.entries(PREVIOUS_LOOK) as [
-    SettingKey,
-    unknown,
-  ][])
-    if (getSetting(db, key) === old) setSetting(db, key, DEFAULT_SETTINGS[key]);
+  const version = getSetting(db, "look_version");
+  if (version >= LOOK_VERSION) return;
+  if (version < PREVIOUS_LOOK_VERSION)
+    for (const [key, old] of Object.entries(PREVIOUS_LOOK) as [
+      SettingKey,
+      unknown,
+    ][])
+      if (getSetting(db, key) === old) setSetting(db, key, DEFAULT_SETTINGS[key]);
+  if (isFullHomeLayout(getSetting(db, "home_layout")))
+    setSetting(db, "home_layout", DEFAULT_SETTINGS.home_layout);
+  // Coloured tiles gave way to monochrome ones; the line style keeps its thin glyphs, now in the label colour.
+  const background = getSetting(db, "icon_background");
+  if (background === "soft" || background === "solid")
+    setSetting(db, "icon_background", "mono");
+  else if (background === "glyph-only") setSetting(db, "icon_background", "mono-glyph");
   setSetting(db, "look_version", LOOK_VERSION);
 }

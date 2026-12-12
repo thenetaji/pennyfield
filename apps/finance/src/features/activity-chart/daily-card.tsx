@@ -84,7 +84,7 @@ function DailyCard({ items, from, to, today, money, stats, onPickDay }: DailyCar
           average={average}
           selectedIndex={selected}
           highlightIndex={peak}
-          height={110}
+          height={84}
           onSelect={(i) => {
             setSelected(i);
             const key = i === null ? undefined : data[i]?.key;

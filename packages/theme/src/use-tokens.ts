@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useUniwind } from "uniwind";
 
-import { useAccent, useCategoryMode, usePalette } from "./accent";
+import { useAccent, useCategoryMode, usePalette, useSurfaceLook } from "./accent";
 
 import {
   buildColors,
@@ -13,6 +13,7 @@ import {
   shadows,
   spacing,
   springs,
+  surfaceStyle,
   typeScale,
   withAlpha,
   type CategoryColorKey,
@@ -25,12 +26,18 @@ export function useTokens() {
   const accent = useAccent();
   const palette = usePalette();
   const categoryMode = useCategoryMode();
+  const look = useSurfaceLook();
   return useMemo(() => {
     const colors = buildColors(scheme, accent, palette);
+    const surface = surfaceStyle(look, colors, scheme);
     const mono = monoCategoryColors(accent, scheme);
     return {
       scheme,
       isDark: scheme === "dark",
+      look,
+      /** How cards separate from the page; see `surfaceStyle`. */
+      surfaceStyle: surface,
+      cardBg: surface.card,
       accentKey: accent,
       colors,
       categoryMode,
@@ -45,7 +52,7 @@ export function useTokens() {
       springs,
       shadows,
     };
-  }, [scheme, accent, palette, categoryMode]);
+  }, [scheme, accent, palette, categoryMode, look]);
 }
 
 export function useCategoryColor(key: CategoryColorKey): string {

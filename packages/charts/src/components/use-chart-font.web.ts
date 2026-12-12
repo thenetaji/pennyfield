@@ -10,7 +10,7 @@ export function useChartFont(
   weight: ChartFontWeight = "medium",
 ): SkFont | null {
   return useFont(
-    weight === "regular" ? "/chart-font.ttf" : "/chart-font-bold.ttf",
+    weight === "semibold" ? "/chart-font-bold.ttf" : "/chart-font.ttf",
     size,
   );
 }

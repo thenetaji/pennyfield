@@ -33,7 +33,7 @@ export function AllTimeSummary({
     <View>
       <HeroWash>
         <View className="px-5 pb-5 pt-4">
-          <Text variant="footnote" tone="secondary" className="font-semibold uppercase tracking-[1.4px]">
+          <Text variant="footnote" tone="secondary" className="font-semibold">
             {kept >= 0 ? "Kept so far" : "Short so far"}
           </Text>
           <View className="mt-1 flex-row items-end justify-between gap-3">
@@ -59,10 +59,9 @@ export function AllTimeSummary({
       {years.length > 0 ? (
         <>
           <Text
-            variant="footnote"
-            tone="secondary"
+            variant="headline"
             accessibilityRole="header"
-            className="px-5 pb-2 pt-6 font-semibold uppercase tracking-[1.4px]"
+            className="px-5 pb-3 pt-8 text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
           >
             {yearTitle}
           </Text>
