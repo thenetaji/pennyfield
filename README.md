@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="https://github.com/thenetaji/pennyfield/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/thenetaji/pennyfield?label=version&color=555555" /></a>
+  <a href="LICENSE"><img alt="Licence GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-555555" /></a>
   <img alt="Your data stays on your phone" src="https://img.shields.io/badge/data-on%20your%20phone-555555" />
   <img alt="No ads, no tracking" src="https://img.shields.io/badge/ads-none-555555" />
 </p>
@@ -108,6 +109,10 @@ pnpm screenshots --app finance
 Flow, the music player that started here, is now [Pawse](https://github.com/thenetaji/pawse-music). `sources/` stays so older Flow installs keep updating.
 
 </details>
+
+## Licence
+
+Pennyfield is free and open source under the [GPL-3.0](LICENSE). You can use, study, change and share it; if you share a changed version, share its source under the same licence.
 
 ## Thanks
 

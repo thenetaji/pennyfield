@@ -90,5 +90,6 @@
     "db:generate": "drizzle-kit generate",
     "typegen": "CI=1 timeout 75 expo start --port 8097 >/dev/null 2>&1 || true"
   },
-  "private": true
+  "private": true,
+  "license": "GPL-3.0-or-later"
 }

@@ -1,6 +1,7 @@
 {
   "name": "studio",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "dev:finance": "pnpm --filter finance exec expo start",
