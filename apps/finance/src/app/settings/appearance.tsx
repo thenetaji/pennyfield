@@ -6,13 +6,6 @@ import { useSetting } from "@/data/hooks";
 import { AppIcon, useIconPrefs, type IconBackground, type IconStyle } from "@studio/icons";
 import { haptic, useTokens, type CategoryColorKey } from "@studio/theme";
 
-const LOOKS = [
-  { value: "flat", label: "Flat" },
-  { value: "outline", label: "Outline" },
-  { value: "glass", label: "Glass" },
-  { value: "graphite", label: "Graphite" },
-] as const;
-
 const ICON_LOOKS: readonly {
   label: string;
   subtitle: string;
@@ -42,7 +35,6 @@ function SectionTitle({ children }: { children: string }) {
 
 export default function Appearance() {
   const { colors } = useTokens();
-  const [look, setLook] = useSetting("surface_look");
   const [style, setStyle] = useSetting("icon_style");
   const [background, setBackground] = useSetting("icon_background");
   const store = useIconPrefs();
@@ -62,18 +54,6 @@ export default function Appearance() {
           {SAMPLES.map((sample) => (
             <IconTile key={sample.icon} icon={sample.icon} color={sample.color} size={42} />
           ))}
-        </View>
-      </View>
-
-      <View>
-        <SectionTitle>Look</SectionTitle>
-        <View className="px-4">
-          <SegmentedControl
-            accessibilityLabel="Look"
-            values={LOOKS.map((option) => option.label)}
-            selectedIndex={LOOKS.findIndex((option) => option.value === look)}
-            onChange={(index) => setLook(LOOKS[index]!.value)}
-          />
         </View>
       </View>
 

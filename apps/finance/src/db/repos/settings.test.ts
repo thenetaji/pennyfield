@@ -24,7 +24,6 @@ describe("settings", () => {
         "display_currency",
         "theme",
         "palette",
-        "surface_look",
         "category_colors",
         "accent",
         "haptics",

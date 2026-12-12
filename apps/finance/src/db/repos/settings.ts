@@ -14,8 +14,6 @@ import {
   type AccentPresetKey,
   type CategoryMode,
   type PaletteKey,
-  type SurfaceLook,
-  surfaceLooks,
 } from "@studio/theme";
 import { normalizePockets, type Pocket } from "./pockets";
 import {
@@ -67,8 +65,6 @@ export interface SettingsMap {
   palette: PaletteKey;
   /** Categories in shades of the theme's hue (default) or in colour. */
   category_colors: CategoryMode;
-  /** How cards and the top of each tab are drawn. */
-  surface_look: SurfaceLook;
   haptics: boolean;
   show_decimals: boolean;
   week_start: 1 | 7;
@@ -164,7 +160,6 @@ export const DEFAULT_SETTINGS: Readonly<SettingsMap> = {
   icon_style: "phosphor-fill",
   icon_background: "mono",
   category_colors: "mono",
-  surface_look: "glass",
   home_layout: DEFAULT_HOME_LAYOUT.map((s) => ({ ...s })),
   pockets: [],
   hide_amounts: false,
@@ -213,7 +208,6 @@ const ENUMS: Partial<Record<SettingKey, readonly unknown[]>> = {
   accent: Object.keys(accentPresets),
   palette: Object.keys(palettes),
   category_colors: ["mono", "colour"],
-  surface_look: surfaceLooks,
   icon_style: ICON_STYLES,
   icon_background: ICON_BACKGROUNDS,
   sync_provider: SYNC_PROVIDER_IDS,

@@ -20,7 +20,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="index" options={{ headerShown: false, title: "Settings" }} />
       <Stack.Screen name="group/[id]" options={{ title: "Settings" }} />
       <Stack.Screen name="more" options={{ title: "More" }} />
-      <Stack.Screen name="appearance" options={{ title: "Appearance" }} />
+      <Stack.Screen name="appearance" options={{ title: "Icons" }} />
       <Stack.Screen name="home" options={{ title: "Home" }} />
       <Stack.Screen name="currency" options={{ title: "Display currency" }} />
       <Stack.Screen name="lock" options={{ title: "Face ID" }} />
