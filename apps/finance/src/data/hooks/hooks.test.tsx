@@ -94,12 +94,12 @@ describe("live hooks", () => {
         income: useCategories("income"),
       };
     });
-    expect(hooks.value.theme).toBe("system");
+    expect(hooks.value.theme).toBe("dark");
     expect(hooks.value.expense).toHaveLength(19);
     expect(hooks.value.income).toHaveLength(8);
-    act(() => hooks.value.setTheme("dark"));
+    act(() => hooks.value.setTheme("system"));
     await flush();
-    expect(hooks.value.theme).toBe("dark");
+    expect(hooks.value.theme).toBe("system");
     hooks.unmount();
   });
 });
