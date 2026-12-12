@@ -1,6 +1,19 @@
 # Changelog
 
-All notable changes to Finance. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.9.0] - 2026-12-12
+
+### Changed
+- **A new look:** dark only, in black, white and greys. Cards are frosted glass on true black, numbers are larger, and labels are in sentence case. Green and red appear only on money in and out.
+- **A new app icon,** a P whose bowl is a coin. **Settings → Icons → App icon** has five more: Receipt, Field, Trend, Glass and Stack.
+- **Home is shorter:** this month's spending, Recent, Upcoming bills, Accounts and Pocket money. Edit Home brings back the other sections.
+- **Activity:** "By merchant" is now a chip next to the filters.
+- **Insights:** one row to change the period (tap the title for Week, Month, Year, All time or Custom), and Spent leads, with Earned and Net under it.
+- On iOS 26 the tab bar shrinks while you scroll down.
+
+### Removed
+- The theme, colour and look choices. Settings keeps the category icon style, Tile or Line.
 
 ## 0.8.0 update - 2026-11-23
 
