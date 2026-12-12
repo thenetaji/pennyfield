@@ -23,7 +23,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#121214",
+        "backgroundColor": "#0B0C0F",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -69,7 +69,72 @@
       "@react-native-community/datetimepicker",
       "@studio/config/plugins/with-scene-lifecycle",
       "@bacons/apple-targets",
-      "./plugins/with-add-shortcut"
+      "./plugins/with-add-shortcut",
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Receipt",
+            "ios": {
+              "light": "./assets/images/app-icons/Receipt.png",
+              "dark": "./assets/images/app-icons/Receipt-dark.png",
+              "tinted": "./assets/images/app-icons/Receipt-tinted.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/Receipt-android.png",
+              "backgroundColor": "#0B0C0F"
+            }
+          },
+          {
+            "name": "FieldCoin",
+            "ios": {
+              "light": "./assets/images/app-icons/FieldCoin.png",
+              "dark": "./assets/images/app-icons/FieldCoin-dark.png",
+              "tinted": "./assets/images/app-icons/FieldCoin-tinted.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/FieldCoin-android.png",
+              "backgroundColor": "#0B0C0F"
+            }
+          },
+          {
+            "name": "Trend",
+            "ios": {
+              "light": "./assets/images/app-icons/Trend.png",
+              "dark": "./assets/images/app-icons/Trend-dark.png",
+              "tinted": "./assets/images/app-icons/Trend-tinted.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/Trend-android.png",
+              "backgroundColor": "#0B0C0F"
+            }
+          },
+          {
+            "name": "Glass",
+            "ios": {
+              "light": "./assets/images/app-icons/Glass.png",
+              "dark": "./assets/images/app-icons/Glass-dark.png",
+              "tinted": "./assets/images/app-icons/Glass-tinted.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/Glass-android.png",
+              "backgroundColor": "#0B0C0F"
+            }
+          },
+          {
+            "name": "Stack",
+            "ios": {
+              "light": "./assets/images/app-icons/Stack.png",
+              "dark": "./assets/images/app-icons/Stack-dark.png",
+              "tinted": "./assets/images/app-icons/Stack-tinted.png"
+            },
+            "android": {
+              "foregroundImage": "./assets/images/app-icons/Stack-android.png",
+              "backgroundColor": "#0B0C0F"
+            }
+          }
+        ]
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
