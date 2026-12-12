@@ -11,7 +11,7 @@ import {
   minorDigits,
 } from "@studio/money";
 import { haptic } from "@studio/theme";
-import { AmountReadout, Input, ListGroup, ListRow } from "@studio/ui";
+import { AmountReadout, Input, ListGroup, ListRow, Text } from "@studio/ui";
 import { useRouter } from "expo-router";
 import * as React from "react";
 import { Alert, Keyboard, View } from "react-native";
@@ -232,10 +232,22 @@ export function InvestmentForm({
       accruedAtBuy: accruedText.trim() === "" || !bondFields ? null : accruedAtBuy,
       note,
     };
+    // Switching on "Fully paid back" means the principal came back: record it, so closing shows no false loss.
+    const owed = source ? amount - (detail?.totals.principalBack ?? 0) : 0;
+    const paidBackNow = mode === "edit" && closed && !source?.closedOn && owed > 0;
     try {
-      if (mode === "edit" && investmentId)
+      if (mode === "edit" && investmentId) {
         actions.investments.update(investmentId, input);
-      else actions.investments.create(input);
+        if (paidBackNow)
+          actions.investments.addPayout(investmentId, {
+            kind: maturityDate && closedOn >= maturityDate ? "maturity" : "sale",
+            dateKey: closedOn,
+            gross: owed,
+            tds: 0,
+            accountId: fromId === NONE ? null : fromId,
+            note: "Paid back in full",
+          });
+      } else actions.investments.create(input);
     } catch (error) {
       haptic("error");
       if (error instanceof ValidationError) return;
@@ -497,6 +509,11 @@ export function InvestmentForm({
               switchValue={closed}
               onSwitchChange={setClosed}
             />
+            {closed && !source?.closedOn ? (
+              <Text variant="footnote" tone="secondary" className="px-4 pb-2">
+                Records your money coming back in full on this date. Sold for a different amount? Use Sold early on the investment instead.
+              </Text>
+            ) : null}
             {closed ? (
               <FormRow label="On">
                 <DatePicker

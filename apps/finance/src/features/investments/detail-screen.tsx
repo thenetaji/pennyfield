@@ -350,6 +350,18 @@ export function InvestmentDetailScreen() {
         <Button size="lg" variant={detail.status === "closed" ? "secondary" : "primary"} onPress={addPayout}>
           Add payout
         </Button>
+        {detail.status === "closed" ? null : (
+          <Button
+            size="lg"
+            variant="secondary"
+            className="mt-3"
+            onPress={() =>
+              router.push({ pathname: "/investments/[id]/payout", params: { id: inv.id, kind: "sale" } })
+            }
+          >
+            Sold early
+          </Button>
+        )}
       </View>
 
       {price ? (

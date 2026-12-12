@@ -52,9 +52,12 @@ const toText = (minor: number, digits: number) =>
 export function PayoutForm({
   investmentId,
   payoutId,
+  startKind,
 }: {
   investmentId: string;
   payoutId?: string;
+  /** "sale" opens ready to record selling early, with what is still invested filled in. */
+  startKind?: "sale";
 }) {
   const router = useRouter();
   const actions = useActions();
@@ -74,10 +77,10 @@ export function PayoutForm({
   const due = !!inv?.maturityDate && inv.maturityDate <= today && !inv.closedOn;
 
   const [kind, setKind] = React.useState<PayoutKind>(
-    source?.kind ?? (due ? "maturity" : "interest"),
+    source?.kind ?? startKind ?? (due ? "maturity" : "interest"),
   );
   const [gross, setGross] = React.useState(
-    source?.gross ?? (due ? Math.max(0, left) : 0),
+    source?.gross ?? (due || startKind ? Math.max(0, left) : 0),
   );
   const [tdsText, setTdsText] = React.useState(
     toText(source?.tds ?? 0, digits),
@@ -135,7 +138,7 @@ export function PayoutForm({
   };
 
   const header = useSheetHeader({
-    title: payoutId ? "Edit payout" : "Add payout",
+    title: payoutId ? "Edit payout" : startKind === "sale" ? "Sold early" : "Add payout",
     onCancel: close,
     onSave: save,
     saveDisabled: disabled,
@@ -177,7 +180,7 @@ export function PayoutForm({
             onChange={(index) => {
               const next = KINDS[index] ?? "interest";
               setKind(next);
-              if (!payoutId && next === "maturity" && gross === 0)
+              if (!payoutId && (next === "maturity" || next === "sale") && gross === 0)
                 setGross(Math.max(0, left));
             }}
             accessibilityLabel="Kind"
@@ -202,7 +205,9 @@ export function PayoutForm({
               ? "Enter the interest before tax. The amount after tax is added to the account."
               : kind === "maturity"
                 ? "Enter the principal only; add the last interest as a separate Interest payout."
-                : undefined
+                : kind === "sale"
+                  ? "Enter everything you got for the sale. Anything above or below what is still invested shows as a gain or loss."
+                  : undefined
           }
         >
           {kind === "interest" ? (
