@@ -11,7 +11,7 @@ import {
   minorDigits,
 } from "@studio/money";
 import { haptic } from "@studio/theme";
-import { AmountReadout, Input, ListGroup, ListRow, Text } from "@studio/ui";
+import { AmountReadout, Input, ListGroup, ListRow } from "@studio/ui";
 import { useRouter } from "expo-router";
 import * as React from "react";
 import { Alert, Keyboard, View } from "react-native";
@@ -142,6 +142,12 @@ export function InvestmentForm({
     source?.closedOn ?? source?.maturityDate ?? today,
   );
   const [note, setNote] = React.useState(source?.note ?? "");
+  // Principal not yet recorded as back. Closing with some left asks what came back, so a sale isn't booked as a full loss.
+  const wasClosed = !!source?.closedOn;
+  const left = source ? Math.max(0, source.amount - (detail?.totals.principalBack ?? 0)) : 0;
+  const [backText, setBackText] = React.useState(
+    wasClosed ? "" : minorText(left || null, digits),
+  );
   const [firstPayout, setFirstPayout] = React.useState<DateKey | null>(
     source?.firstPayoutDate ?? null,
   );
@@ -183,6 +189,9 @@ export function InvestmentForm({
   const faceValue = bondFields ? parseMinor(faceText, digits) : 0;
   const cleanPrice = bondFields ? parseMinor(priceText, digits) : 0;
   const accruedAtBuy = bondFields ? parseSignedMinor(accruedText, digits) : 0;
+  const askBack = mode === "edit" && closed && left > 0;
+  const back = askBack ? parseMinor(backText, digits) : 0;
+  const early = !source?.maturityDate || closedOn < source.maturityDate;
   const fallbackName = issuer.trim() || TYPE_LABELS[type];
   const disabled =
     amount <= 0 ||
@@ -194,6 +203,7 @@ export function InvestmentForm({
     Number.isNaN(faceValue) ||
     Number.isNaN(cleanPrice) ||
     Number.isNaN(accruedAtBuy) ||
+    Number.isNaN(back) ||
     maturityDate < buyDate ||
     (periodic && firstPayout !== null && firstPayout <= buyDate);
 
@@ -232,20 +242,17 @@ export function InvestmentForm({
       accruedAtBuy: accruedText.trim() === "" || !bondFields ? null : accruedAtBuy,
       note,
     };
-    // Switching on "Fully paid back" means the principal came back: record it, so closing shows no false loss.
-    const owed = source ? amount - (detail?.totals.principalBack ?? 0) : 0;
-    const paidBackNow = mode === "edit" && closed && !source?.closedOn && owed > 0;
     try {
       if (mode === "edit" && investmentId) {
         actions.investments.update(investmentId, input);
-        if (paidBackNow)
+        if (back > 0)
           actions.investments.addPayout(investmentId, {
-            kind: maturityDate && closedOn >= maturityDate ? "maturity" : "sale",
+            kind: early ? "sale" : "maturity",
             dateKey: closedOn,
-            gross: owed,
+            gross: back,
             tds: 0,
             accountId: fromId === NONE ? null : fromId,
-            note: "Paid back in full",
+            note: "",
           });
       } else actions.investments.create(input);
     } catch (error) {
@@ -503,17 +510,18 @@ export function InvestmentForm({
           </ListGroup>
         )}
         {mode === "edit" ? (
-          <ListGroup>
+          <ListGroup
+            footer={
+              askBack
+                ? `Enter what you received for the ${type === "fd" ? "deposit" : "bonds"}, without interest; add interest as an Interest payout. Anything below what you invested counts as a loss.`
+                : undefined
+            }
+          >
             <ListRow
-              label="Fully paid back"
+              label={type === "fd" ? "Fully paid back" : "Sold or fully paid back"}
               switchValue={closed}
               onSwitchChange={setClosed}
             />
-            {closed && !source?.closedOn ? (
-              <Text variant="footnote" tone="secondary" className="px-4 pb-2">
-                Records your money coming back in full on this date. Sold for a different amount? Use Sold early on the investment instead.
-              </Text>
-            ) : null}
             {closed ? (
               <FormRow label="On">
                 <DatePicker
@@ -524,6 +532,16 @@ export function InvestmentForm({
                   onChange={(ms) => setClosedOn(toDateKey(ms))}
                 />
               </FormRow>
+            ) : null}
+            {askBack ? (
+              <TextRow
+                label={early ? "Sale amount" : "Amount back"}
+                value={backText}
+                onChange={setBackText}
+                placeholder={`${currencySymbol(currency)}0`}
+                keyboardType="decimal-pad"
+                focus={focus}
+              />
             ) : null}
           </ListGroup>
         ) : null}
