@@ -15,6 +15,9 @@ All notable changes to Pennyfield. The format follows [Keep a Changelog](https:/
 ### Removed
 - The theme, colour and look choices. Settings keeps the category icon style, Tile or Line.
 
+### Fixed
+- **Selling a bond early:** "Sold or fully paid back" asks for the sale amount, so a bond sold before maturity shows its real gain or loss instead of the whole amount as a loss. For one already closed, open Edit and enter what you got.
+
 ## 0.8.0 update - 2026-11-23
 
 ### Added
