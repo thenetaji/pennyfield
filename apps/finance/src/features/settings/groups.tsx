@@ -60,8 +60,6 @@ export const MONTH_OPTIONS: readonly Option<number>[] = Array.from(
   (_, i) => ({ value: i + 1, label: ordinal(i + 1) }),
 );
 
-const LOOK_LABELS = { flat: "Flat", outline: "Outline", glass: "Glass", graphite: "Graphite" } as const;
-
 /** Every Settings row, in one place, so the list, More and the search show the same things. */
 export function useSettingGroups(): SettingGroup[] {
   const accounts = useAccounts();
@@ -70,7 +68,6 @@ export function useSettingGroups(): SettingGroup[] {
   const [monthStart] = useSetting("month_start");
   const [defaultAccountId] = useSetting("default_account_id");
   const [archivedThrough] = useSetting("archived_through");
-  const [surfaceLook] = useSetting("surface_look");
   const [haptics, setHaptics] = useSetting("haptics");
   const [showDecimals, setShowDecimals] = useSetting("show_decimals");
   const [lockEnabled] = useSetting("lock_enabled");
@@ -79,7 +76,6 @@ export function useSettingGroups(): SettingGroup[] {
   const [rowDetail] = useSetting("row_detail");
   const [lastBackup] = useSetting("last_backup_at");
 
-  const look = LOOK_LABELS[surfaceLook];
   const privacy =
     [lockEnabled && "Face ID", hideAmounts && "Hidden"]
       .filter(Boolean)
@@ -126,10 +122,9 @@ export function useSettingGroups(): SettingGroup[] {
       rows: [
         {
           key: "appearance",
-          icon: "sparkles",
-          label: "Appearance",
-          words: "theme look icon style",
-          value: look,
+          icon: "square.grid.2x2",
+          label: "Icons",
+          words: "appearance theme look icon style tile line",
           href: "/settings/appearance",
         },
         {

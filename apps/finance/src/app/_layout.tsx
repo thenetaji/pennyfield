@@ -52,6 +52,7 @@ SplashScreen.setOptions({ duration: 200, fade: true });
 applyThemePreference("dark");
 setAccent("ivory");
 setCategoryMode("mono");
+setSurfaceLook("glass");
 
 export const unstable_settings = { anchor: "(tabs)" };
 
@@ -129,16 +130,12 @@ function Navigator() {
   useIconPrefsSync();
   const { colors } = useTokens();
   const [palette] = useSetting("palette");
-  const [surfaceLook] = useSetting("surface_look");
   const [haptics] = useSetting("haptics");
   const [onboardingDone] = useSetting("onboarding_done");
 
   useEffect(() => {
     setPalette(palette);
   }, [palette]);
-  useEffect(() => {
-    setSurfaceLook(surfaceLook);
-  }, [surfaceLook]);
   useEffect(() => {
     setHapticsEnabled(haptics);
   }, [haptics]);

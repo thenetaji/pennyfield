@@ -55,7 +55,7 @@ Sources:
 ### Shape and space
 - **Radii:** 20 for cards, 14 for tiles and keys, full pills for buttons and chips.
 - **Grid:** 4pt. Page gutter 16. Block gap 32. Title-to-card gap 12.
-- **Separation:** no shadows and no borders. Depth comes from the `bg` → `surface` → `elevated` steps.
+- **Separation: Glass** (chosen 2026-12-12 over flat, outline and graphite). Cards are 5% white with an 8% white hairline on true black, and a faint `#1A1E27` glow sits behind the top of each tab. Rows inside a card are `#0D0E11`. No shadows. There is no look switch in Settings.
 - **Rows:** 56pt min height. Tile 36pt. Hairline inset from the text, not from the edge.
 
 ### Icons
@@ -101,13 +101,17 @@ Sources:
 
 ## 4. What changes in Pennyfield
 
-1. Lock the palette above in `@studio/theme` as the only theme. Remove the accent, palette, category-colour and look switches and their settings code.
+1. Lock the palette above in `@studio/theme` as the only theme. Remove the accent, palette, category-colour and look switches and their settings code. Done: Settings keeps only the icon style (Tile or Line).
 2. Shared primitives first, so screens inherit them:
    - `Text` (type scale), `Amount` (small sign and decimals), `Card` (flat steps)
    - `Button` (white pill), `Chip`, `SegmentedControl`, `IconTile`, `Keypad`
    - `SectionHeader`, `DaySectionHeader`, charts
 3. Then screens in this order: Add sheet, Home, Activity, Insights, Settings, Advanced.
 4. Native-only items (TrueSheet, glass Add button) wait for the next native build. Everything else ships over the air.
+
+## 5. Shared kit
+
+The theme, ui, icons, motion, money and config packages are also published as the public repo [thenetaji/ui](https://github.com/thenetaji/ui) under the `@thenetaji/*` scope, for reuse in Pawse. Pennyfield still uses its own `@studio/*` copies until it switches over.
 
 ## Sources
 - [Uber Base design platform](https://www.uber.com/in/ur/careers/design/work/design-platform/) · [Uber dark mode story](https://eng.uber.com/blog/from-light-to-dark-the-story-behind-dark-mode/)

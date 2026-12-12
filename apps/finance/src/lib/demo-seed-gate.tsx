@@ -6,7 +6,6 @@ import { seedDemoData, seedDemoExtras } from "@/db/dev-seed";
 import { createAccount } from "@/db/repos/accounts";
 import { getSetting, ICON_BACKGROUNDS, setSetting } from "@/db/repos/settings";
 import type { Db } from "@/db/types";
-import { surfaceLooks } from "@studio/theme";
 
 type SeedMode = "demo" | "empty";
 
@@ -21,12 +20,9 @@ function requestedHide(): boolean {
   return new URLSearchParams(window.location.search).get("hide") === "1";
 }
 
-/** `?look=`, `?icons=` (an icon background) and `?iconStyle=` pick the look for screenshot comparisons. */
+/** `?icons=` (an icon background) and `?iconStyle=` pick the icon look for screenshot comparisons. */
 function applyRequestedLook(db: Db): void {
   const params = new URLSearchParams(window.location.search);
-  const look = params.get("look");
-  const surface = surfaceLooks.find((l) => l === look);
-  if (surface) setSetting(db, "surface_look", surface);
   const icons = params.get("icons");
   const background = ICON_BACKGROUNDS.find((b) => b === icons);
   if (background) setSetting(db, "icon_background", background);
