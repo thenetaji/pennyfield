@@ -25,13 +25,17 @@ mkdirSync(outDir, { recursive: true });
 
 const log = [];
 let failed = false;
+// SHOTS_VIEWPORT=390x776 shoots every route at one size, viewport only (the README frames' screen, under a status bar).
+const viewport = process.env.SHOTS_VIEWPORT
+  ? (([width, height]) => ({ width, height }))(process.env.SHOTS_VIEWPORT.split("x").map(Number))
+  : null;
 const browser = await chromium.launch();
 try {
   // SHOTS_SCHEMES=dark renders one scheme only.
   for (const scheme of process.env.SHOTS_SCHEMES?.split(",") ?? ["light", "dark"]) {
     for (const route of routes) {
       const context = await browser.newContext({
-        viewport: { width: 393, height: route.height ?? 852 },
+        viewport: viewport ?? { width: 393, height: route.height ?? 852 },
         deviceScaleFactor: 3,
         isMobile: true,
         hasTouch: true,
@@ -71,7 +75,7 @@ try {
         await page.getByText(route.tap, { exact: true }).first().click({ timeout: 30000 }).catch(() => undefined);
         await page.waitForTimeout(Number(process.env.SHOT_DELAY ?? 2500));
       }
-      if (route.fullPage === true) {
+      if (route.fullPage === true && !viewport) {
         const height = await page.evaluate(() =>
           Math.max(
             ...Array.from(
