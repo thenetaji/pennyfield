@@ -6,6 +6,9 @@ import { backupTimeLabel } from "@/features/backup/format";
 import { ordinal } from "@/features/budgets/logic";
 import { moneyLocale } from "@/features/transactions/use-money-context";
 import { isDefaultHomeLayout } from "@/lib/home/layout";
+import { archiveLabel, fyStartMonth } from "@/lib/archive";
+import { resolveTaxRules } from "@/lib/investments/tax";
+import { monthName } from "@studio/dates";
 import { formatMoney } from "@studio/money";
 import type { Option } from "@studio/ui";
 import Constants from "expo-constants";
@@ -36,7 +39,7 @@ export type SettingGroup = {
   rows: SettingRow[];
 };
 
-export type PickerId = "week" | "month" | "account" | "rows" | "archive";
+export type PickerId = "week" | "month" | "account" | "rows" | "archive" | "fy";
 
 const ROW_LABELS: Record<RowDetail, string> = {
   memo: "Note",
@@ -68,6 +71,10 @@ export function useSettingGroups(): SettingGroup[] {
   const [monthStart] = useSetting("month_start");
   const [defaultAccountId] = useSetting("default_account_id");
   const [archivedThrough] = useSetting("archived_through");
+  const [taxRules] = useSetting("tax_rules");
+  const [fyMonth] = useSetting("tax_year_start_month");
+  const fyStart = fyStartMonth({ tax_rules: taxRules, display_currency: displayCurrency, tax_year_start_month: fyMonth });
+  const indianYear = resolveTaxRules(taxRules, displayCurrency) === "india";
   const [haptics, setHaptics] = useSetting("haptics");
   const [showDecimals, setShowDecimals] = useSetting("show_decimals");
   const [lockEnabled] = useSetting("lock_enabled");
@@ -215,10 +222,22 @@ export function useSettingGroups(): SettingGroup[] {
           key: "archive",
           icon: "tray",
           label: "Archive",
-          words: "year close new year financial reset",
-          value: archivedThrough ? `Up to ${archivedThrough}` : "Off",
+          words: "year close new year financial reset fresh totals",
+          value: archiveLabel(archivedThrough, fyStart),
           picker: "archive",
         },
+        ...(indianYear || archivedThrough !== "financial_year"
+          ? []
+          : [
+              {
+                key: "fy",
+                icon: "calendar",
+                label: "Financial year starts",
+                words: "fiscal tax year april july",
+                value: monthName(fyStart),
+                picker: "fy" as const,
+              },
+            ]),
       ],
     },
   ];
