@@ -1,6 +1,6 @@
-import { Button, Text } from "@studio/ui";
+import { SheetBar } from "@studio/ui";
 import * as React from "react";
-import { Platform, View } from "react-native";
+import { Platform } from "react-native";
 
 type SheetHeaderOptions = {
   title: string;
@@ -22,40 +22,12 @@ export function useSheetHeader({
   saveLabel = "Save",
 }: SheetHeaderOptions): React.ReactElement {
   return (
-    <View
-      className="h-12 flex-row items-center bg-bg px-2"
+    <SheetBar
+      title={title}
+      left={{ label: "Cancel", onPress: onCancel }}
+      right={{ label: saveLabel, onPress: onSave, primary: true, disabled: saveDisabled }}
+      className="bg-bg"
       style={{ marginTop: Platform.OS === "ios" ? 8 : 0 }}
-    >
-      <Button
-        variant="barSecondary"
-        size="sm"
-        onPress={onCancel}
-        accessibilityLabel="Cancel"
-      >
-        <Text variant="body">Cancel</Text>
-      </Button>
-      <Text
-        variant="headline"
-        accessibilityRole="header"
-        numberOfLines={1}
-        className="mx-2 min-w-0 flex-1 text-center"
-      >
-        {title}
-      </Text>
-      <Button
-        variant="barPrimary"
-        size="sm"
-        disabled={saveDisabled}
-        onPress={onSave}
-        accessibilityLabel={saveLabel}
-      >
-        <Text
-          variant="headline"
-          style={saveDisabled ? { opacity: 0.4 } : undefined}
-        >
-          {saveLabel}
-        </Text>
-      </Button>
-    </View>
+    />
   );
 }

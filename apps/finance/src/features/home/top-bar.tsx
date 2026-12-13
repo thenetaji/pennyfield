@@ -4,7 +4,7 @@ import { AppState, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { SymbolIcon, Pressable, Text } from "@studio/ui";
-import { useTokens, washTop } from "@studio/theme";
+import { glassControl, useTokens } from "@studio/theme";
 
 import { greetingFor } from "./curve";
 import { useAmountsHidden } from "@/features/privacy/use-amounts-hidden";
@@ -32,7 +32,7 @@ function CircleButton({
   icon: string;
   onPress: () => void;
 }) {
-  const { colors } = useTokens();
+  const { colors, isDark } = useTokens();
   return (
     <Pressable
       role="button"
@@ -41,16 +41,16 @@ function CircleButton({
       haptic="light"
       scale={0.92}
       onPress={onPress}
-      className="h-[34px] w-[34px] items-center justify-center rounded-full bg-surface"
+      className="h-[34px] w-[34px] items-center justify-center rounded-full"
       style={{
         borderWidth: StyleSheet.hairlineWidth * 2,
-        borderColor: colors.border,
+        ...glassControl(isDark),
       }}
     >
       <SymbolIcon
         name={icon}
         size={17}
-        color={colors.textSecondary}
+        color={colors.text}
         weight="medium"
       />
     </Pressable>
@@ -60,14 +60,11 @@ function CircleButton({
 /** Greeting on the left; hide-amounts eye, Customize Home and settings circles on the right. */
 function HomeTopBar() {
   const router = useRouter();
-  const { colors } = useTokens();
   const greeting = useGreeting();
   const [hidden, setHidden] = useAmountsHidden();
   return (
-    <SafeAreaView
-      edges={["top"]}
-      style={{ backgroundColor: washTop(colors) }}
-    >
+    // No fill of its own: Home's glow runs behind it, so the light fades in one piece from the top.
+    <SafeAreaView edges={["top"]}>
       <View className="h-11 flex-row items-center justify-between px-4">
         <Text
           variant="subhead"

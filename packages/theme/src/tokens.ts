@@ -569,3 +569,10 @@ export function setActiveSurfaceLook(look: SurfaceLook): void {
 export function washTop(colors: { bg: string }): string {
   return activeSurfaceLook === "glass" ? "#1A1E27" : colors.bg;
 }
+
+/** Round icon buttons: a see-through fill and rim, so the page's glow shows through like iOS glass. */
+export function glassControl(isDark: boolean): { backgroundColor: string; borderColor: string } {
+  return isDark
+    ? { backgroundColor: "rgba(255,255,255,0.09)", borderColor: "rgba(255,255,255,0.14)" }
+    : { backgroundColor: "rgba(0,0,0,0.05)", borderColor: "rgba(0,0,0,0.08)" };
+}

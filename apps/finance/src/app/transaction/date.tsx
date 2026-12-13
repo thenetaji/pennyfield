@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { useTodayKey } from "@/data/hooks";
-import { Button, Text } from "@studio/ui";
+import { Button, SheetBar, Text } from "@studio/ui";
 import { DatePicker } from "@/features/transaction-form/date-picker";
 import { withDateKey } from "@/features/transaction-form/logic";
 import { useDraftStore } from "@/features/transaction-form/store";
@@ -19,26 +19,10 @@ export default function DateSheet() {
     useDraftStore.getState().patch({ occurredAt: ms });
   return (
     <View className="flex-1 bg-bg pt-2">
-      <View className="h-12 flex-row items-center px-2">
-        <View className="w-20" />
-        <Text
-          variant="headline"
-          accessibilityRole="header"
-          className="flex-1 text-center"
-        >
-          Date
-        </Text>
-        <View className="w-20 items-end">
-          <Button
-            variant="barPrimary"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="Done"
-          >
-            <Text variant="headline">Done</Text>
-          </Button>
-        </View>
-      </View>
+      <SheetBar
+        title="Date"
+        right={{ label: "Done", onPress: () => router.back(), primary: true }}
+      />
       <View className="flex-row gap-2 px-4 pb-2 pt-1">
         <Button
           variant={key === today ? "ghost" : "secondary"}

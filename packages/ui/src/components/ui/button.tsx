@@ -1,11 +1,11 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, StyleSheet } from "react-native";
 
 import { Pressable, type PressableProps } from "./pressable";
 import { Text, TextClassContext } from "./text";
 import { cn } from "../../lib/utils";
-import { useTokens, pressOpacity, pressScale } from "@studio/theme";
+import { glassControl, useTokens, pressOpacity, pressScale } from "@studio/theme";
 
 const buttonVariants = cva(
   "flex-row items-center justify-center gap-2 rounded-[12px]",
@@ -62,9 +62,10 @@ function Button({
   loading = false,
   disabled,
   children,
+  style,
   ...props
 }: ButtonProps) {
-  const { colors } = useTokens();
+  const { colors, isDark } = useTokens();
   const isText =
     variant === "destructiveText" ||
     variant === "plainText" ||
@@ -86,6 +87,11 @@ function Button({
           disabled && "opacity-40",
           className,
         )}
+        style={
+          variant === "secondary"
+            ? [{ ...glassControl(isDark), borderWidth: StyleSheet.hairlineWidth * 2 }, style]
+            : style
+        }
         {...props}
       >
         {loading ? <ActivityIndicator size="small" color={spinner} /> : null}

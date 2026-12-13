@@ -1,7 +1,7 @@
 import { Modal, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { ListGroup, ListRow, Button, Text } from "@studio/ui";
+import { Button, ListGroup, ListRow, SheetBar } from "@studio/ui";
 import type { BackupSummary } from "@/db/repos/backup";
 
 import { backupTimeLabel } from "./format";
@@ -29,22 +29,10 @@ export function RestoreSheet({
     >
       <SafeAreaProvider>
         <View className="flex-1 bg-bg">
-          <View className="h-14 flex-row items-center justify-between px-4">
-            <View className="w-16 items-start">
-              <Button
-                variant="barSecondary"
-                size="sm"
-                onPress={onClose}
-                disabled={busy}
-              >
-                Cancel
-              </Button>
-            </View>
-            <Text variant="headline" accessibilityRole="header">
-              Restore backup
-            </Text>
-            <View className="w-16" />
-          </View>
+          <SheetBar
+            title="Restore backup"
+            left={{ label: "Cancel", onPress: onClose, disabled: busy }}
+          />
           {summary ? (
             <View className="gap-6 pt-2">
               <ListGroup

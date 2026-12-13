@@ -3,6 +3,7 @@ import { View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   FadeInUp,
   ReduceMotion,
+  runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -70,6 +71,10 @@ const DigitColumn = React.memo(function DigitColumn({
   const [line, setLine] = React.useState<number>(typeScale[variant].line);
   const lineSv = useSharedValue<number>(typeScale[variant].line);
   const position = useSharedValue(intro && !reduced ? 0 : digit);
+  // The animated style drives the column only while it rolls. At rest it is a plain transform from props,
+  // so a re-render can't put back the animated style's first-frame value (which showed every digit as 0).
+  const [rested, setRested] = React.useState<number | null>(intro && !reduced ? null : digit);
+  const rolling = !reduced && rested !== digit;
 
   React.useEffect(() => {
     if (reduced) {
@@ -78,7 +83,9 @@ const DigitColumn = React.memo(function DigitColumn({
     }
     position.value = withDelay(
       intro ? delay : 0,
-      withSpring(digit, motion.springs.roll),
+      withSpring(digit, motion.springs.roll, (finished) => {
+        if (finished) runOnJS(setRested)(digit);
+      }),
     );
     // `intro` and `delay` only matter for the first run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,7 +121,7 @@ const DigitColumn = React.memo(function DigitColumn({
       entering={entering}
       style={{ height: line, overflow: "hidden" }}
     >
-      <Animated.View style={style}>
+      <Animated.View style={rolling ? style : { transform: [{ translateY: -digit * line }] }}>
         {DIGITS.map((d) => (
           <Text
             key={d}

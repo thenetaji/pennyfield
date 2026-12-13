@@ -3,7 +3,7 @@ import * as React from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AmountReadout, Button, Text } from "@studio/ui";
+import { AmountReadout, SheetBar, Text } from "@studio/ui";
 import { Keypad, type KeypadKey } from "@studio/ui";
 import { useActions } from "@/data/actions";
 import { useAccounts, usePersonHistory } from "@/data/hooks";
@@ -132,37 +132,11 @@ function SettleBody({
       className="flex-1 bg-bg"
       style={{ paddingTop: Platform.OS === "ios" ? 8 : 0 }}
     >
-      <View className="h-12 flex-row items-center px-2">
-        <Button
-          variant="barSecondary"
-          size="sm"
-          onPress={() => router.back()}
-          accessibilityLabel="Cancel"
-        >
-          <Text variant="body">Cancel</Text>
-        </Button>
-        <Text
-          variant="headline"
-          accessibilityRole="header"
-          className="flex-1 text-center"
-        >
-          Settle up
-        </Text>
-        <Button
-          variant="barPrimary"
-          size="sm"
-          disabled={invalid}
-          onPress={submit}
-          accessibilityLabel="Save"
-        >
-          <Text
-            variant="headline"
-            style={invalid ? { opacity: 0.4 } : undefined}
-          >
-            Save
-          </Text>
-        </Button>
-      </View>
+      <SheetBar
+        title="Settle up"
+        left={{ label: "Cancel", onPress: () => router.back() }}
+        right={{ label: "Save", onPress: submit, primary: true, disabled: invalid }}
+      />
       <View className="flex-1 justify-center gap-5 pb-3">
         <View className="items-center gap-2 px-6">
           <Avatar name={history.person.name} size={44} />

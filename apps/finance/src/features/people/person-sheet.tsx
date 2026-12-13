@@ -3,7 +3,7 @@ import * as React from "react";
 import { View } from "react-native";
 
 import { AppIcon } from "@studio/icons";
-import { SheetScroll, Button, Input, Pressable, Text } from "@studio/ui";
+import { Input, Pressable, SheetBar, SheetScroll, Text } from "@studio/ui";
 import { useActions } from "@/data/actions";
 import { useOutstanding, usePeople } from "@/data/hooks";
 import { ValidationError } from "@/db/errors";
@@ -136,26 +136,10 @@ export function PersonSheet() {
     <SheetScroll
       header={
         <>
-          <View className="h-12 flex-row items-center px-2">
-            <View className="w-20 items-start">
-              <Button
-                variant="barSecondary"
-                size="sm"
-                onPress={() => router.back()}
-                accessibilityLabel="Cancel"
-              >
-                <Text variant="body">Cancel</Text>
-              </Button>
-            </View>
-            <Text
-              variant="headline"
-              accessibilityRole="header"
-              className="flex-1 text-center"
-            >
-              Person
-            </Text>
-            <View className="w-20" />
-          </View>
+          <SheetBar
+            title="Person"
+            left={{ label: "Cancel", onPress: () => router.back() }}
+          />
           <View className="px-4 pb-3 pt-1">
             <Input
               value={query}

@@ -56,15 +56,6 @@ const LEND_CAPTION: Partial<Record<TransactionKind, string>> = {
   repaid_by_me: "You repaid",
 };
 
-function EditButton({ id }: { id: string }) {
-  const actions = useTransactionActions();
-  return (
-    <Button variant="barPrimary" size="sm" onPress={() => actions.edit(id)}>
-      Edit
-    </Button>
-  );
-}
-
 export default function TransactionDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -88,9 +79,9 @@ export default function TransactionDetail() {
   const headerOptions = React.useMemo(
     () => ({
       title: "",
-      ...barRight(itemId ? <EditButton id={itemId} /> : null),
+      ...barRight(itemId ? { label: "Edit", onPress: () => actions.edit(itemId) } : null),
     }),
-    [itemId],
+    [itemId, actions],
   );
 
   if (!item) return <View className="flex-1 bg-bg" />;

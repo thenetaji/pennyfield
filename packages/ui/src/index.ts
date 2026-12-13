@@ -28,6 +28,7 @@ export * from "./components/app/option-picker";
 export * from "./components/app/progress-bar";
 export * from "./components/app/section-header";
 export * from "./components/app/sheet-scroll";
+export * from "./components/app/sheet-bar";
 export * from "./components/app/summary-strip";
 export * from "./components/app/symbol";
 export * from "./components/app/tab-header";

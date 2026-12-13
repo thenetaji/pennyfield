@@ -1,8 +1,7 @@
 import { useRouter } from "expo-router";
 import * as React from "react";
-import { View } from "react-native";
 
-import { SheetScroll, Button, Text } from "@studio/ui";
+import { SheetBar, SheetScroll } from "@studio/ui";
 import { useCategories } from "@/data/hooks";
 import { CategoryGrid } from "@/features/entry/category-grid";
 import { useCategoryRequest } from "@/features/budgets/category-store";
@@ -33,28 +32,10 @@ export default function BudgetCategorySheet() {
     <SheetScroll
       header={
         <>
-          <View className="h-12 flex-row items-center px-2">
-            <View className="w-20" />
-            <Text
-              variant="headline"
-              accessibilityRole="header"
-              className="flex-1 text-center"
-            >
-              Categories
-            </Text>
-            <View className="w-20 items-end">
-              <Button
-                variant="barPrimary"
-                size="sm"
-                onPress={done}
-                accessibilityLabel="Done"
-              >
-                <Text variant="body" className="font-semibold">
-                  Done
-                </Text>
-              </Button>
-            </View>
-          </View>
+          <SheetBar
+            title="Categories"
+            right={{ label: "Done", onPress: done, primary: true }}
+          />
         </>
       }
       bodyClassName="pb-8"

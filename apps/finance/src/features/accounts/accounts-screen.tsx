@@ -2,16 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 
-import {
-  Amount,
-  EmptyState,
-  HeaderButton,
-  barRight,
-  Button,
-  Card,
-  Pressable,
-  Text,
-} from "@studio/ui";
+import { Amount, EmptyState, HeaderButton, barRight, Card, Pressable, Text } from "@studio/ui";
 import { AppIcon } from "@studio/icons";
 import { useActions } from "@/data/actions";
 import { useAccounts, useRateLookup, useSetting } from "@/data/hooks";
@@ -85,23 +76,12 @@ export function AccountsScreen() {
     <Stack.Screen
       options={{
         title: "Accounts",
-        ...barRight(
-          <View className="flex-row items-center">
-            {active.length > 1 ? (
-              <Button
-                variant="barPrimary"
-                size="sm"
-                onPress={() => setEditing((v) => !v)}
-                accessibilityLabel={editing ? "Done" : "Edit"}
-              >
-                <Text variant={editing ? "headline" : "body"}>
-                  {editing ? "Done" : "Edit"}
-                </Text>
-              </Button>
-            ) : null}
-            <HeaderButton symbol="plus" label="Add account" onPress={add} />
-          </View>,
-        ),
+        ...barRight([
+          ...(active.length > 1
+            ? [{ label: editing ? "Done" : "Edit", primary: editing, onPress: () => setEditing((v) => !v) }]
+            : []),
+          <HeaderButton key="add" symbol="plus" label="Add account" onPress={add} />,
+        ]),
       }}
     />
   );

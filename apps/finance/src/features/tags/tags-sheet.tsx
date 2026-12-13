@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import * as React from "react";
 import { View } from "react-native";
 
-import { SheetScroll, Button, Input, Pressable, Text } from "@studio/ui";
+import { Input, Pressable, SheetBar, SheetScroll, Text } from "@studio/ui";
 import { useActions } from "@/data/actions";
 import { useTags } from "@/data/hooks";
 import { ValidationError } from "@/db/errors";
@@ -53,26 +53,10 @@ export function TagsSheet() {
     <SheetScroll
       header={
         <>
-          <View className="h-12 flex-row items-center px-2">
-            <View className="w-20" />
-            <Text
-              variant="headline"
-              accessibilityRole="header"
-              className="flex-1 text-center"
-            >
-              Tags
-            </Text>
-            <View className="w-20 items-end">
-              <Button
-                variant="barPrimary"
-                size="sm"
-                onPress={() => router.back()}
-                accessibilityLabel="Done"
-              >
-                <Text variant="headline">Done</Text>
-              </Button>
-            </View>
-          </View>
+          <SheetBar
+            title="Tags"
+            right={{ label: "Done", onPress: () => router.back(), primary: true }}
+          />
           <View className="px-4 pb-3 pt-1">
             <Input
               value={query}

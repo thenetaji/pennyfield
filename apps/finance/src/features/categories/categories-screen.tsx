@@ -2,15 +2,7 @@ import { Stack, useRouter } from "expo-router";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 
-import {
-  HeaderButton,
-  barRight,
-  OptionPicker,
-  showToast,
-  Button,
-  Card,
-  Text,
-} from "@studio/ui";
+import { HeaderButton, barRight, OptionPicker, showToast, Card, Text } from "@studio/ui";
 import { useActions } from "@/data/actions";
 import { useCategories, useCategoryTransactionCounts } from "@/data/hooks";
 import { ValidationError } from "@/db/errors";
@@ -185,22 +177,10 @@ export function CategoriesScreen() {
       <Stack.Screen
         options={{
           title: "Categories",
-          ...barRight(
-            <View className="flex-row items-center">
-              {/* Fixed width: Edit and Done differ in width, and the header must not shift when toggling. */}
-              <View className="w-16 items-end">
-                <Button
-                  variant="barPrimary"
-                  size="sm"
-                  onPress={() => setEditing((v) => !v)}
-                  accessibilityLabel={editing ? "Done" : "Edit"}
-                >
-                  <Text variant="headline">{editing ? "Done" : "Edit"}</Text>
-                </Button>
-              </View>
-              <HeaderButton symbol="plus" label="Add category" onPress={add} />
-            </View>,
-          ),
+          ...barRight([
+            { label: editing ? "Done" : "Edit", primary: editing, onPress: () => setEditing((v) => !v) },
+            <HeaderButton key="add" symbol="plus" label="Add category" onPress={add} />,
+          ]),
         }}
       />
       <SwipeGroup>

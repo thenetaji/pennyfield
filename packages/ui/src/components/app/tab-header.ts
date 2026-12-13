@@ -26,23 +26,12 @@ export function headerChrome(colors: {
 type BackNav = { canGoBack(): boolean; goBack(): void };
 
 /**
- * iOS 26 draws the back button on a glass disc that reads as a grey blob on this app's flat headers. A plain
- * chevron item without the shared background looks like the rest of the bar; the swipe-back gesture is unchanged.
+ * iOS's own back button (a glass chevron on iOS 26), with swipe-back from anywhere on the screen,
+ * not only the left edge. A custom back item would hide the system one, and UIKit then drops the swipe.
  */
-export function plainBack(navigation: BackNav): NativeStackNavigationOptions {
+export function swipeBack(navigation: BackNav): NativeStackNavigationOptions {
   if (Platform.OS !== "ios" || !navigation.canGoBack()) return {};
-  return {
-    headerBackVisible: false,
-    unstable_headerLeftItems: () => [
-      {
-        type: "button",
-        label: "Back",
-        icon: { type: "sfSymbol", name: "chevron.left" },
-        onPress: () => navigation.goBack(),
-        hidesSharedBackground: true,
-      },
-    ],
-  };
+  return { fullScreenGestureEnabled: true };
 }
 
 /** `tinted` matches the header bar to a screen whose top carries the soft accent wash. */
@@ -52,6 +41,6 @@ export function useTabStackOptions({ tinted = false }: { tinted?: boolean } = {}
     ...headerChrome(tinted ? { ...colors, bg: washTop(colors) } : colors),
     headerLargeTitleEnabled: false,
     contentStyle: { backgroundColor: colors.bg },
-    ...plainBack(navigation),
+    ...swipeBack(navigation),
   });
 }

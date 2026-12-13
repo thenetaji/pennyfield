@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as React from "react";
 import { View } from "react-native";
 
-import { EmptyState, barRight, Button, Card, Text } from "@studio/ui";
+import { EmptyState, barRight, Card, Text } from "@studio/ui";
 import { PaceChart, paceLabel } from "@studio/charts/components";
 import {
   useBudgetDetail,
@@ -165,21 +165,11 @@ export default function BudgetDetailScreen() {
       <Stack.Screen
         options={{
           title: view.name,
-          ...barRight(
-            <Button
-              variant="barPrimary"
-              size="sm"
-              onPress={() =>
+          ...barRight({ label: "Edit", accessibilityLabel: "Edit", onPress: () =>
                 router.push({
                   pathname: "/budget/[id]/edit",
                   params: { id: budget.id },
-                })
-              }
-              accessibilityLabel="Edit"
-            >
-              <Text variant="body">Edit</Text>
-            </Button>,
-          ),
+                }) }),
         }}
       />
       <TransactionDayList

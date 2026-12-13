@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 
-import { headerChrome, plainBack } from "@studio/ui";
+import { headerChrome, swipeBack } from "@studio/ui";
 import { useTokens } from "@studio/theme";
 
 /** Deep links into Settings (e.g. Manage from the category picker) keep the Settings list beneath, so Back and Done work. */
@@ -14,7 +14,7 @@ export default function SettingsLayout() {
         headerBackButtonDisplayMode: "minimal",
         ...headerChrome(colors),
         contentStyle: { backgroundColor: colors.bg },
-        ...plainBack(navigation),
+        ...swipeBack(navigation),
       })}
     >
       <Stack.Screen name="index" options={{ headerShown: false, title: "Settings" }} />
