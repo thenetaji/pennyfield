@@ -1,3 +1,4 @@
+import { archiveCutoff, fyStartMonth } from "@/lib/archive";
 import { useRouter, type Href } from "expo-router";
 import * as React from "react";
 import { Alert, ScrollView, View } from "react-native";
@@ -137,13 +138,14 @@ export default function BusinessScreen() {
     accountId: accountId || null,
     payee: payee || null,
   };
+  const cutoff = archiveCutoff(settings.archived_through, today, fyStartMonth(settings));
   const all = filterItems(items, {
-    ...clampToArchive(ALL_DATES, settings.archived_through),
+    ...clampToArchive(ALL_DATES, cutoff),
     ...filters,
   });
   const shown = filterItems(
     items,
-    { ...clampToArchive(range, settings.archived_through), ...filters },
+    { ...clampToArchive(range, cutoff), ...filters },
   );
   const summary = profitSummary(shown, convert);
   const months = lastMonths(today);

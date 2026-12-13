@@ -3,6 +3,8 @@ import * as React from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import { useAccounts, useSetting } from "@/data/hooks";
+import { fyStartMonth, yearSpan } from "@/lib/archive";
+import { monthName } from "@studio/dates";
 import { minorDigits } from "@studio/money";
 import { haptic, useTokens } from "@studio/theme";
 import {
@@ -200,7 +202,7 @@ function HourlyPayRow({ skin }: { skin: RowSkin }) {
   return (
     <View className="min-h-[56px] flex-row items-center gap-3.5 px-4 py-2">
       <IconTile name="clock" />
-      <Text variant="body" className="flex-1" style={{ color: skin.text }}>
+      <Text variant="body" numberOfLines={1} className="flex-1" style={{ color: skin.text }}>
         {`Hourly pay (${currency})`}
       </Text>
       <TextInput
@@ -212,7 +214,7 @@ function HourlyPayRow({ skin }: { skin: RowSkin }) {
         placeholder="Off"
         placeholderTextColor={skin.tertiary}
         accessibilityLabel="Hourly pay"
-        style={{ color: skin.text, fontSize: 17, minWidth: 80, textAlign: "right" }}
+        style={{ color: skin.text, fontSize: 17, width: 110, textAlign: "right" }}
       />
     </View>
   );
@@ -272,6 +274,11 @@ export function FoldedNote({ text, skin }: { text: string; skin: RowSkin }) {
   );
 }
 
+const FY_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
+  value: i + 1,
+  label: `${monthName(i + 1)} (${yearSpan(i + 1)})`,
+}));
+
 /** The pickers a group's rows can open. */
 export function GroupPickers({
   open,
@@ -286,7 +293,11 @@ export function GroupPickers({
   const [defaultAccountId, setDefaultAccountId] = useSetting("default_account_id");
   const [rowDetail, setRowDetail] = useSetting("row_detail");
   const [archivedThrough, setArchivedThrough] = useSetting("archived_through");
-  const archiveOptions = React.useMemo(() => archiveChoices(new Date()), []);
+  const [taxRules] = useSetting("tax_rules");
+  const [displayCurrency] = useSetting("display_currency");
+  const [fyMonth, setFyMonth] = useSetting("tax_year_start_month");
+  const fyStart = fyStartMonth({ tax_rules: taxRules, display_currency: displayCurrency, tax_year_start_month: fyMonth });
+  const archiveOptions = React.useMemo(() => archiveChoices(fyStart), [fyStart]);
   const accountOptions = React.useMemo(
     () => accounts.map((a) => ({ value: a.id as string | null, label: a.name })),
     [accounts],
@@ -303,10 +314,18 @@ export function GroupPickers({
       />
       <OptionPicker
         visible={open === "archive"}
-        title="Leave out of totals"
+        title="Start totals fresh"
         options={archiveOptions}
         selected={archivedThrough}
         onSelect={setArchivedThrough}
+        onClose={onClose}
+      />
+      <OptionPicker
+        visible={open === "fy"}
+        title="Financial year starts in"
+        options={FY_OPTIONS}
+        selected={fyMonth}
+        onSelect={setFyMonth}
         onClose={onClose}
       />
       <OptionPicker
@@ -339,13 +358,11 @@ export function GroupPickers({
   );
 }
 
-/** Off, the last calendar year, or the last April–March year: entries up to that day stop counting in totals. */
-export function archiveChoices(now: Date): { value: string | null; label: string }[] {
-  const y = now.getFullYear();
-  const fyEnd = now.getMonth() >= 3 ? y : y - 1;
+/** Off, or leave everything before the current year out of totals, rolling over each year. */
+export function archiveChoices(fyStart: number): { value: string | null; label: string }[] {
   return [
-    { value: null, label: "Nothing" },
-    { value: `${y - 1}-12-31`, label: `${y - 1} and before` },
-    { value: `${fyEnd}-03-31`, label: `Up to March ${fyEnd} (Apr–Mar year)` },
+    { value: null, label: "Off" },
+    { value: "year", label: "Each calendar year (Jan–Dec)" },
+    { value: "financial_year", label: `Each financial year (${yearSpan(fyStart)})` },
   ];
 }

@@ -109,7 +109,7 @@ export interface SettingsMap {
   settings_style: SettingsStyle;
   /** Take-home pay per hour in the display currency's minor units, for showing costs as work time; null is off. */
   hourly_pay: number | null;
-  /** Entries on or before this date key are archived: left out of totals unless a view sits wholly inside it. */
+  /** Archive: "year" or "financial_year" leave earlier years out of totals and roll over on their own; an older fixed date still works. */
   archived_through: string | null;
   /** Which tax rules the Tax year page uses; "auto" picks India for rupees. */
   tax_rules: TaxRulesSetting;

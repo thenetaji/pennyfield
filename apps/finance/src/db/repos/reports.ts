@@ -1,4 +1,5 @@
-import { addDays } from "@studio/dates";
+import { addDays, toDateKey, type DateKey } from "@studio/dates";
+import { archiveCutoff, fyStartMonth } from "@/lib/archive";
 import { getSetting } from "./settings";
 import {
   and,
@@ -28,6 +29,16 @@ export function clampToArchive(
   return { from: addDays(archivedThrough, 1), to: range.to };
 }
 
+/** The last archived day today, from the Archive setting. */
+export function archiveCutoffFor(db: Db, today: DateKey = toDateKey(Date.now())): DateKey | null {
+  const start = fyStartMonth({
+    tax_rules: getSetting(db, "tax_rules"),
+    display_currency: getSetting(db, "display_currency"),
+    tax_year_start_month: getSetting(db, "tax_year_start_month"),
+  });
+  return archiveCutoff(getSetting(db, "archived_through"), today, start);
+}
+
 /**
  * Attributable amounts for a date range: plain income/expense rows by their
  * category plus one line per split, never split parents and never transfers.
@@ -37,7 +48,7 @@ export function spendLines(
   range: { from: string; to: string },
   scope?: InsightsScope,
 ): FlatLine[] {
-  range = clampToArchive(range, getSetting(db, "archived_through"));
+  range = clampToArchive(range, archiveCutoffFor(db));
   const kinds = ["expense", "income"] as const;
   const plain = db
     .select({
