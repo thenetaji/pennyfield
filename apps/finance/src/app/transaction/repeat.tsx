@@ -3,7 +3,7 @@ import * as React from "react";
 import { View } from "react-native";
 
 import { AppIcon } from "@studio/icons";
-import { Button, Pressable, SegmentedControl, Text } from "@studio/ui";
+import { Pressable, SegmentedControl, SheetBar, Text } from "@studio/ui";
 import { Hairline } from "@/features/transaction-form/chips";
 import { DatePicker } from "@/features/transaction-form/date-picker";
 import { useDraftStore } from "@/features/transaction-form/store";
@@ -84,35 +84,11 @@ export default function RepeatSheet() {
 
   return (
     <View className="flex-1 bg-bg pt-2">
-      <View className="h-12 flex-row items-center px-2">
-        <View className="w-20 items-start">
-          <Button
-            variant="barSecondary"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="Cancel"
-          >
-            <Text variant="body">Cancel</Text>
-          </Button>
-        </View>
-        <Text
-          variant="headline"
-          accessibilityRole="header"
-          className="flex-1 text-center"
-        >
-          Repeat
-        </Text>
-        <View className="w-20 items-end">
-          <Button
-            variant="barPrimary"
-            size="sm"
-            onPress={done}
-            accessibilityLabel="Done"
-          >
-            <Text variant="headline">Done</Text>
-          </Button>
-        </View>
-      </View>
+      <SheetBar
+        title="Repeat"
+        left={{ label: "Cancel", onPress: () => router.back() }}
+        right={{ label: "Done", onPress: done, primary: true }}
+      />
       <View className="mx-4 mt-2 overflow-hidden rounded-2xl bg-surface">
         <View className="h-12 flex-row items-center justify-between px-4">
           <Text variant="body">Every</Text>

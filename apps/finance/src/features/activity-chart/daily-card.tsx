@@ -50,7 +50,11 @@ function DailyCard({ items, from, to, today, money, stats, onPickDay }: DailyCar
     }));
   }, [items, days, money]);
   const [selected, setSelected] = React.useState<number | null>(null);
-  React.useEffect(() => setSelected(null), [from]);
+  const [selectedFrom, setSelectedFrom] = React.useState(from);
+  if (selectedFrom !== from) {
+    setSelectedFrom(from);
+    setSelected(null);
+  }
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const labels = React.useMemo(() => axisLabels(days, "day"), [days]);
   if (days.length === 0 || total === 0) {

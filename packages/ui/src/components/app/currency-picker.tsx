@@ -3,7 +3,7 @@ import { FlatList, Modal, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AppIcon } from "@studio/icons";
-import { Button } from "../ui/button";
+import { SheetBar } from "./sheet-bar";
 import { Input } from "../ui/input";
 import { Pressable } from "../ui/pressable";
 import { Text } from "../ui/text";
@@ -56,17 +56,10 @@ function CurrencyPicker({
     >
       <SafeAreaProvider>
         <View className="flex-1 bg-bg">
-          <View className="h-14 flex-row items-center justify-between px-4">
-            <View className="w-16" />
-            <Text variant="headline" accessibilityRole="header">
-              Currency
-            </Text>
-            <View className="w-16 items-end">
-              <Button variant="barPrimary" size="sm" onPress={close}>
-                Done
-              </Button>
-            </View>
-          </View>
+          <SheetBar
+            title="Currency"
+            right={{ label: "Done", onPress: close, primary: true }}
+          />
           <View className="px-4 pb-2">
             <Input
               value={query}

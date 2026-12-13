@@ -20,12 +20,12 @@ const STAGGER_MS = 40;
 /** Picks the bar under a finger and buzzes once per bar crossed, so sliding across the chart reads every month. */
 function useScrub(count: number, onSelect: (index: number) => void) {
   const [width, setWidth] = React.useState(0);
-  const last = React.useRef(-1);
+  const last = useSharedValue(-1);
   const pick = (x: number) => {
     if (width <= 0 || count === 0) return;
     const i = Math.min(count - 1, Math.max(0, Math.floor((x / width) * count)));
-    if (i === last.current) return;
-    last.current = i;
+    if (i === last.get()) return;
+    last.set(i);
     haptic("selection");
     onSelect(i);
   };
@@ -35,7 +35,7 @@ function useScrub(count: number, onSelect: (index: number) => void) {
     .onBegin((e) => pick(e.x))
     .onUpdate((e) => pick(e.x))
     .onFinalize(() => {
-      last.current = -1;
+      last.set(-1);
     });
   return { gesture, onLayout: (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width) };
 }
@@ -57,14 +57,14 @@ function GrowBar({
   const h = useSharedValue(reduced ? share : 0);
   React.useEffect(() => {
     if (reduced) {
-      h.value = share;
+      h.set(share);
       return;
     }
-    h.value = 0;
-    h.value = withDelay(index * STAGGER_MS, withSpring(share, SPRING));
+    h.set(0);
+    h.set(withDelay(index * STAGGER_MS, withSpring(share, SPRING)));
   }, [replay]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
-    h.value = reduced ? share : withSpring(share, SPRING);
+    h.set(reduced ? share : withSpring(share, SPRING));
   }, [share]); // eslint-disable-line react-hooks/exhaustive-deps
   const style = useAnimatedStyle(() => ({ height: `${Math.max(1.5, h.value * 100)}%` }));
   return (

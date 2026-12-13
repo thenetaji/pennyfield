@@ -3,7 +3,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as React from "react";
 import { View } from "react-native";
 
-import { DaySectionHeader, barRight, Button, Card, Text } from "@studio/ui";
+import { DaySectionHeader, barRight, Card, Text } from "@studio/ui";
 import { TransactionRow } from "@/components/app/transaction-row";
 import { MiniBars } from "@studio/charts/components";
 import {
@@ -362,21 +362,11 @@ export default function CategoryScreen() {
       <Stack.Screen
         options={{
           title: category?.name ?? "Category",
-          ...barRight(
-            <Button
-              variant="barPrimary"
-              size="sm"
-              onPress={() =>
+          ...barRight({ label: "Edit", accessibilityLabel: "Edit category", onPress: () =>
                 router.push({
                   pathname: "/categories/[id]",
                   params: { id },
-                })
-              }
-              accessibilityLabel="Edit category"
-            >
-              <Text variant="body">Edit</Text>
-            </Button>,
-          ),
+                }) }),
         }}
       />
       <FlashList

@@ -1,14 +1,15 @@
 import type { NativeStackNavigationOptions } from "expo-router";
-import type * as React from "react";
-import { View } from "react-native";
+import * as React from "react";
+import { StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@studio/icons";
 import { Pressable } from "../ui/pressable";
-import { useTokens } from "@studio/theme";
+import { BarActionButton, isBarAction, type BarAction } from "./sheet-bar";
+import { glassControl, useTokens } from "@studio/theme";
 
 type HeaderButtonProps = { symbol: string; label: string; onPress: () => void };
 
-/** Neutral 34 pt circle with a 17 pt glyph; never accent-coloured. */
+/** See-through 34 pt circle with a 17 pt glyph; never accent-coloured. */
 function HeaderButton({ symbol, label, onPress }: HeaderButtonProps) {
   const { colors, isDark } = useTokens();
   return (
@@ -26,9 +27,8 @@ function HeaderButton({ symbol, label, onPress }: HeaderButtonProps) {
           width: 34,
           height: 34,
           borderRadius: 17,
-          backgroundColor: isDark ? colors.elevated : colors.fill,
-          borderWidth: isDark ? 1 : 0,
-          borderColor: colors.border,
+          borderWidth: StyleSheet.hairlineWidth * 2,
+          ...glassControl(isDark),
         }}
         className="items-center justify-center"
       >
@@ -41,36 +41,59 @@ function HeaderButton({ symbol, label, onPress }: HeaderButtonProps) {
 export { HeaderButton };
 export type { HeaderButtonProps };
 
+type BarItem = React.ReactElement | BarAction;
+
+/** iOS draws text actions itself, so they size to their label and get the system's glass. */
+function nativeItem(item: BarItem) {
+  if (!isBarAction(item)) return { type: "custom" as const, element: item, hidesSharedBackground: true };
+  return {
+    type: "button" as const,
+    label: item.label,
+    onPress: item.onPress,
+    disabled: item.disabled,
+    variant: item.primary ? ("done" as const) : ("plain" as const),
+    accessibilityLabel: item.accessibilityLabel ?? item.label,
+  };
+}
+
+/** Web and Android draw the same items in a row. */
+function drawn(items: readonly BarItem[]) {
+  if (items.length === 0) return null;
+  return (
+    <View className="flex-row items-center">
+      {items.map((item, i) =>
+        isBarAction(item) ? <BarActionButton key={i} action={item} /> : <React.Fragment key={i}>{item}</React.Fragment>,
+      )}
+    </View>
+  );
+}
+
+const asList = (items: BarItem | readonly BarItem[] | null): readonly BarItem[] =>
+  items === null ? [] : Array.isArray(items) ? items : [items as BarItem];
+
 /**
- * iOS 26 wraps every bar item in a shared Liquid Glass capsule, which turns a text button into a grey
- * pill. Custom items with `hidesSharedBackground` render bare, so plain text and our own circles stay as drawn.
- * Spread the result into screen options in place of `headerLeft` / `headerRight`.
+ * Header items for either side. Pass `{ label, onPress, primary }` for text actions (Cancel, Done, Edit): on iOS
+ * they become system buttons, which size themselves, so a label is never cut off. Elements such as
+ * `HeaderButton` circles render as drawn, without iOS 26's shared glass capsule.
  */
 function barLeft(
-  element: React.ReactElement,
-): Pick<
-  NativeStackNavigationOptions,
-  "headerLeft" | "unstable_headerLeftItems"
-> {
-  // `headerLeft` serves web and Android; on iOS the items below take over.
+  items: BarItem | readonly BarItem[] | null,
+): Pick<NativeStackNavigationOptions, "headerLeft" | "unstable_headerLeftItems"> {
+  const list = asList(items);
   return {
-    headerLeft: () => element,
-    unstable_headerLeftItems: () => [
-      { type: "custom", element, hidesSharedBackground: true },
-    ],
+    headerLeft: () => drawn(list),
+    unstable_headerLeftItems: () => list.map(nativeItem),
   };
 }
 function barRight(
-  element: React.ReactElement | null,
-): Pick<
-  NativeStackNavigationOptions,
-  "headerRight" | "unstable_headerRightItems"
-> {
+  items: BarItem | readonly BarItem[] | null,
+): Pick<NativeStackNavigationOptions, "headerRight" | "unstable_headerRightItems"> {
+  const list = asList(items);
   return {
-    headerRight: () => element,
-    unstable_headerRightItems: () =>
-      element ? [{ type: "custom", element, hidesSharedBackground: true }] : [],
+    headerRight: () => drawn(list),
+    unstable_headerRightItems: () => list.map(nativeItem),
   };
 }
 
 export { barLeft, barRight };
+export type { BarItem };

@@ -10,7 +10,7 @@ import {
   setPalette,
   useTokens,
 } from "@studio/theme";
-import { headerChrome, plainBack, Text, ToastHost } from "@studio/ui";
+import { headerChrome, swipeBack, Text, ToastHost } from "@studio/ui";
 import { type NativeStackNavigationOptions, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { openDatabaseAsync } from "expo-sqlite";
@@ -92,7 +92,7 @@ const push =
     title,
     headerShown: true,
     headerBackButtonDisplayMode: "minimal",
-    ...plainBack(navigation),
+    ...swipeBack(navigation),
   });
 
 function StartupError({ error }: { error: Error }) {
@@ -211,6 +211,7 @@ function Navigator() {
         <Stack.Screen name="business" options={push("Business")} />
         <Stack.Screen name="investments/index" options={push("Investments")} />
         <Stack.Screen name="investments/tax" options={push("Tax by year")} />
+        <Stack.Screen name="investments/details" options={push("Details")} />
         <Stack.Screen
           name="investments/new"
           options={formSheet("New investment")}

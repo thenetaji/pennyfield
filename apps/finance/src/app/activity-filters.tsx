@@ -58,21 +58,8 @@ export default function ActivityFilters() {
 
   const headerOptions = React.useMemo(
     () => ({
-      ...barLeft(
-        <Button
-          variant="barSecondary"
-          size="sm"
-          disabled={!active}
-          onPress={clear}
-        >
-          Reset
-        </Button>,
-      ),
-      ...barRight(
-        <Button variant="barPrimary" size="sm" onPress={() => router.back()}>
-          Done
-        </Button>,
-      ),
+      ...barLeft({ label: "Reset", disabled: !active, onPress: clear }),
+      ...barRight({ label: "Done", primary: true, onPress: () => router.back() }),
     }),
     [active, clear, router],
   );

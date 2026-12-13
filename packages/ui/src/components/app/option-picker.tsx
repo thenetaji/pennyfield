@@ -3,8 +3,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ListGroup, ListRow } from "./list-group";
 import { AppIcon } from "@studio/icons";
-import { Button } from "../ui/button";
-import { Text } from "../ui/text";
+import { SheetBar } from "./sheet-bar";
 import { haptic, useTokens } from "@studio/theme";
 
 type Option<T extends string | number | null> = { value: T; label: string };
@@ -37,17 +36,10 @@ function OptionPicker<T extends string | number | null>({
     >
       <SafeAreaProvider>
         <View className="flex-1 bg-bg">
-          <View className="h-14 flex-row items-center justify-between px-4">
-            <View className="w-16" />
-            <Text variant="headline" accessibilityRole="header">
-              {title}
-            </Text>
-            <View className="w-16 items-end">
-              <Button variant="barPrimary" size="sm" onPress={onClose}>
-                Done
-              </Button>
-            </View>
-          </View>
+          <SheetBar
+            title={title}
+            right={{ label: "Done", onPress: onClose, primary: true }}
+          />
           <ScrollView contentContainerClassName="pb-8 pt-2">
             <ListGroup>
               {options.map((option) => (

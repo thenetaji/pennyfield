@@ -227,6 +227,8 @@ function ActivityPage({ active }: { active: boolean }) {
   React.useEffect(() => {
     const day = params.day;
     if (!day && !params.now) return;
+    // A deep link (a day or "now") resets the view once, then the params are cleared.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCalendar(false);
     const target = day ? months.find((m) => m.from <= day && day <= m.to) : undefined;
     setChoice(target && target.from !== months[0]?.from ? target.from : null);

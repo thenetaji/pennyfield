@@ -3,7 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import * as React from "react";
 import { View } from "react-native";
 
-import { barLeft, barRight, Button, Text } from "@studio/ui";
+import { barLeft, barRight, Text } from "@studio/ui";
 import { useRangeStore } from "@/features/insights/range-store";
 import { addDays, keyToLocalMs, toDateKey, type DateKey } from "@studio/dates";
 import { useTokens } from "@studio/theme";
@@ -66,16 +66,8 @@ export default function InsightsRange() {
     <View className="flex-1 bg-bg pt-4">
       <Stack.Screen
         options={{
-          ...barLeft(
-            <Button variant="barSecondary" size="sm" onPress={dismiss}>
-              Cancel
-            </Button>,
-          ),
-          ...barRight(
-            <Button variant="barPrimary" size="sm" onPress={apply}>
-              Done
-            </Button>,
-          ),
+          ...barLeft({ label: "Cancel", onPress: dismiss }),
+          ...barRight({ label: "Done", primary: true, onPress: apply }),
         }}
       />
       <View className="mx-4 overflow-hidden rounded-[14px] bg-surface">

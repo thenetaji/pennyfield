@@ -79,15 +79,7 @@ export default function ShareImageScreen() {
     >
       <Stack.Screen
         options={{
-          ...barLeft(
-            <Button
-              variant="barSecondary"
-              size="sm"
-              onPress={() => router.back()}
-            >
-              Cancel
-            </Button>,
-          ),
+          ...barLeft({ label: "Cancel", onPress: () => router.back() }),
         }}
       />
       <View className="items-center">

@@ -160,21 +160,11 @@ export default function AccountDetailScreen() {
       <Stack.Screen
         options={{
           title: account.name,
-          ...barRight(
-            <Button
-              variant="barPrimary"
-              size="sm"
-              onPress={() =>
+          ...barRight({ label: "Edit", accessibilityLabel: "Edit", onPress: () =>
                 router.push({
                   pathname: "/accounts/[id]/edit",
                   params: { id: account.id },
-                })
-              }
-              accessibilityLabel="Edit"
-            >
-              <Text variant="body">Edit</Text>
-            </Button>,
-          ),
+                }) }),
         }}
       />
       <TransactionDayList

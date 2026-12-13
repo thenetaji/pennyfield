@@ -2,7 +2,7 @@ import { useRouter, type Href } from "expo-router";
 import { View } from "react-native";
 import { useShallow } from "zustand/react/shallow";
 
-import { IconTile, SheetScroll, Button, Pressable, Text } from "@studio/ui";
+import { IconTile, Pressable, SheetBar, SheetScroll, Text } from "@studio/ui";
 import { useCategories } from "@/data/hooks";
 import { updateSplitLine } from "@/features/transaction-form/logic";
 import { useDraftStore } from "@/features/transaction-form/store";
@@ -42,35 +42,11 @@ export default function CategorySheet() {
     <SheetScroll
       header={
         <>
-          <View className="h-12 flex-row items-center px-2">
-            <View className="w-20 items-start">
-              <Button
-                variant="barSecondary"
-                size="sm"
-                onPress={() => router.push("/settings/categories" as Href)}
-                accessibilityLabel="Manage categories"
-              >
-                <Text variant="body">Manage</Text>
-              </Button>
-            </View>
-            <Text
-              variant="headline"
-              accessibilityRole="header"
-              className="flex-1 text-center"
-            >
-              Category
-            </Text>
-            <View className="w-20 items-end">
-              <Button
-                variant="barSecondary"
-                size="sm"
-                onPress={() => router.back()}
-                accessibilityLabel="Cancel"
-              >
-                <Text variant="body">Cancel</Text>
-              </Button>
-            </View>
-          </View>
+          <SheetBar
+            title="Category"
+            left={{ label: "Manage", onPress: () => router.push("/settings/categories" as Href), accessibilityLabel: "Manage categories" }}
+            right={{ label: "Cancel", onPress: () => router.back() }}
+          />
         </>
       }
       bodyClassName="flex-row flex-wrap px-2 pb-8 pt-2"

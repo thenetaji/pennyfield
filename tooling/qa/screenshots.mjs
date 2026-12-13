@@ -66,6 +66,11 @@ try {
         )
         .catch(() => undefined);
       await page.waitForTimeout(Number(process.env.SHOT_DELAY ?? 2500));
+      // Optional text to tap first, for screens whose URL holds a generated id (an investment, a payee).
+      if (route.tap) {
+        await page.getByText(route.tap, { exact: true }).first().click({ timeout: 30000 }).catch(() => undefined);
+        await page.waitForTimeout(Number(process.env.SHOT_DELAY ?? 2500));
+      }
       if (route.fullPage === true) {
         const height = await page.evaluate(() =>
           Math.max(

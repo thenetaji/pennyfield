@@ -1,7 +1,7 @@
 import { Modal, ScrollView, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { Button, Text } from "@studio/ui";
+import { SheetBar } from "@studio/ui";
 import type { CategoryRow } from "@/db/schema";
 
 import { CategoryGrid } from "./category-grid";
@@ -32,17 +32,10 @@ function CategoryPicker({
     >
       <SafeAreaProvider>
         <View className="flex-1 bg-bg">
-          <View className="h-14 flex-row items-center justify-between px-4">
-            <View className="w-16" />
-            <Text variant="headline" accessibilityRole="header">
-              Category
-            </Text>
-            <View className="w-16 items-end">
-              <Button variant="barSecondary" size="sm" onPress={onClose}>
-                Cancel
-              </Button>
-            </View>
-          </View>
+          <SheetBar
+            title="Category"
+            right={{ label: "Cancel", onPress: onClose }}
+          />
           <ScrollView
             contentContainerClassName="pb-8"
             showsVerticalScrollIndicator={false}
