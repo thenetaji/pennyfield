@@ -113,6 +113,27 @@ Sources:
 
 The theme, ui, icons, motion, money and config packages are also published as the public repo [thenetaji/ui](https://github.com/thenetaji/ui) under the `@thenetaji/*` scope, for reuse in Pawse. Pennyfield still uses its own `@studio/*` copies until it switches over.
 
+## 6. Investments page (2026-12-13)
+
+Owner's brief: it doesn't match the rest of the app and has too many options. "Need the money by a date" is cut.
+
+Seen in App Store screenshots:
+- **Public:** one portfolio value, and Income as one bar chart of payouts by month, with "est. income" and "received to date".
+- **WintWealth:** "Track all your repayments" is a plain timeline: date, amount, and whether it is interest or principal.
+- **Wealthfront:** a big value with a small chart over a plain holdings list.
+
+None of them put tools or settings on the portfolio page.
+
+Layout, top to bottom:
+1. **Hero:** "Invested", the amount, and one secondary line: "+$76 earned · 5.9% average · all back by Dec 2027". No box and no pill.
+2. **Income:** monthly payout bars for the next 12 months, the same chart style as Activity, in white. The line above says the next payout and when.
+3. **Holdings:** rows like Home's. A grey tile, the name in medium weight, and "Bond · 6.8% · back May 2027" under it. On the right, the amount in white and "+$283 to come" in grey.
+4. **Coming up:** the next 3 payouts as a timeline (date, name, interest or principal, amount). "See all" opens the full list.
+5. **One tip** at most, with a grey tile and no amber.
+6. **Details:** one row that opens a page with Split, Interest by year, Tax by year (with the tax slab), the TDS warning, Closed, and Import bond reports.
+
+Green is for money that came in. Amounts still to come are white or grey.
+
 ## Sources
 - [Uber Base design platform](https://www.uber.com/in/ur/careers/design/work/design-platform/) · [Uber dark mode story](https://eng.uber.com/blog/from-light-to-dark-the-story-behind-dark-mode/)
 - [CRED NeoPOP](https://cred.club/neopop) · [CRED design philosophy](https://analyticsindiamag.com/it-services/creds-design-philosophy)

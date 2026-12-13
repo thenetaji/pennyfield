@@ -167,7 +167,7 @@ export function UpcomingCard({
   );
 }
 
-function MonthBars({
+export function MonthBars({
   data,
   currency,
   locale,
