@@ -27,7 +27,9 @@
     "react": "*",
     "react-native": "*",
     "react-native-gesture-handler": "*",
-    "react-native-reanimated": "*"
+    "react-native-graph": "*",
+    "react-native-reanimated": "*",
+    "victory-native": "*"
   },
   "devDependencies": {
     "@studio/config": "workspace:*"

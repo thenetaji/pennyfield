@@ -17,3 +17,5 @@ export * from "./area-stack-chart";
 export * from "./diverging-bars";
 export * from "./sankey-chart";
 export * from "./sparkline";
+export * from "./balance-graph";
+export * from "./spend-bars";

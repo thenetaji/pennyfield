@@ -2,8 +2,7 @@ import * as React from "react";
 import { View } from "react-native";
 
 import { Card, SegmentedControl, Text } from "@studio/ui";
-import { axisLabels } from "@studio/charts/lib";
-import { TrendLine } from "@studio/charts/components";
+import { BalanceGraph } from "@studio/charts/components";
 import { useBalanceHistory, useTodayKey } from "@/data/hooks";
 import { HISTORY_RANGES, type HistoryRange } from "@/lib/balance/history";
 import { monthShort, parseKey } from "@studio/dates";
@@ -47,13 +46,13 @@ export default function NetWorthCard({
   const { currency, points, change } = history;
 
   const values = React.useMemo(() => points.map((p) => p.value), [points]);
-  const labels = React.useMemo(
+  const dates = React.useMemo(
     () =>
-      axisLabels(
-        points.map((p) => p.key),
-        range === "all" && points.length > 92 ? "month" : "day",
-      ),
-    [points, range],
+      points.map((p) => {
+        const { year, month, day } = parseKey(p.key);
+        return new Date(year, month - 1, day);
+      }),
+    [points],
   );
   const changeText = `${change > 0 ? "+" : change < 0 ? "−" : ""}${formatMoney(
     Math.abs(change),
@@ -79,20 +78,23 @@ export default function NetWorthCard({
           tone={change > 0 ? "income" : change < 0 ? "expense" : "tertiary"}
           accessibilityLabel={`${change >= 0 ? "Up" : "Down"} ${formatMoneyForSpeech(Math.abs(change), currency, { sign: "none", locale })} ${RANGE_SPEECH[range]}`}
         >
-          {`${changeText} · ${RANGE_SUFFIX[range]}`}
+          {scrub !== null
+            ? label(scrub)
+            : `${changeText} · ${RANGE_SUFFIX[range]}`}
         </Text>
       </View>
-      <TrendLine
-        values={values}
-        currency={currency}
-        locale={locale}
-        labels={labels}
-        color={change < 0 ? colors.expense : colors.accent}
-        selectedIndex={scrub}
-        onSelect={setScrub}
-        formatLabel={label}
+      <View
+        className="mt-2"
+        accessible
         accessibilityLabel={`${title} ${RANGE_SPEECH[range]}, ${change >= 0 ? "up" : "down"} ${formatMoneyForSpeech(Math.abs(change), currency, { sign: "none", locale })}`}
-      />
+      >
+        <BalanceGraph
+          values={values}
+          dates={dates}
+          color={change < 0 ? colors.expense : colors.text}
+          onScrub={setScrub}
+        />
+      </View>
       <View className="pb-2 pt-1">
         <SegmentedControl
           values={HISTORY_RANGES.map((r) => RANGE_LABELS[r])}
