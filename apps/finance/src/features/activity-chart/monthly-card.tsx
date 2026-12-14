@@ -2,17 +2,16 @@ import * as React from "react";
 import { StyleSheet, View } from "react-native";
 
 import { withSkia } from "@studio/charts";
-import type { MonthlyBarsProps } from "@studio/charts/components";
+import type { SpendBarsProps } from "@studio/charts/components";
 import { AnimatedNumber, Card, Text, type TextTone } from "@studio/ui";
 import { useTokens, withAlpha } from "@studio/theme";
 import { useMonthlyTotals } from "@/data/hooks";
 import { monthShort, parseKey, type Period } from "@studio/dates";
 import { formatMoneyForSpeech } from "@studio/money";
 
-import { monthScrub } from "./labels";
 
-const MonthlyBars = withSkia<MonthlyBarsProps>(() =>
-  import("@studio/charts/components").then((m) => ({ default: m.MonthlyBars })),
+const SpendBars = withSkia<SpendBarsProps>(() =>
+  import("@studio/charts/components").then((m) => ({ default: m.SpendBars })),
 );
 
 const SHOWN = 12;
@@ -70,7 +69,6 @@ type MonthlyCardProps = {
 /** The viewed month's figures over twelve months of spending (bars) with income ticks; tap a bar to view that month. */
 function MonthlyCard({
   months,
-  viewedFrom,
   onPick,
   locale,
   stats = [],
@@ -89,16 +87,6 @@ function MonthlyCard({
     () => shown.map((m) => ({ key: m.key, income: m.income, spent: m.spent })),
     [shown],
   );
-  const labels = React.useMemo(
-    () =>
-      shown.map((m, index) => ({
-        index,
-        text: monthShort(parseKey(m.to).month),
-      })),
-    [shown],
-  );
-  const selectedIndex =
-    viewedFrom === null ? null : shown.findIndex((m) => m.from === viewedFrom);
   const any = shown.some((m) => m.income > 0 || m.spent > 0);
   if (!any) return null;
   const summary = `Spending by month, last ${shown.length} months. ${shown
@@ -110,30 +98,16 @@ function MonthlyCard({
   return (
     <Card className="mx-4 rounded-[20px] px-4 pb-3 pt-3.5">
       <StatStrip stats={stats} />
-      <View style={{ height: 150 }}>
-        <MonthlyBars
-          data={data}
-          currency={totals.currency}
-          locale={locale}
-          labels={labels}
-          selectedIndex={
-            selectedIndex !== null && selectedIndex >= 0 ? selectedIndex : null
-          }
+      <View style={{ height: 150 }} accessible accessibilityLabel={summary}>
+        <SpendBars
+          data={data.map((d) => ({ key: d.key, value: d.spent, second: d.income }))}
+          secondColor={colors.income}
+          height={150}
+          xLabel={(key) => monthShort(parseKey(shown.find((m) => m.key === key)?.to ?? key).month)}
           onPick={(i) => {
             const picked = recent.find((p) => p.from === shown[i]?.from);
             if (picked) onPick(picked);
           }}
-          formatLabel={(i) =>
-            shown[i]
-              ? monthScrub(
-                  shown[i]!,
-                  monthShort(parseKey(shown[i]!.to).month),
-                  totals.currency,
-                  locale,
-                )
-              : ""
-          }
-          accessibilityLabel={summary}
         />
       </View>
       <View

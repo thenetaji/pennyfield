@@ -1,8 +1,8 @@
 import * as React from "react";
 import { View } from "react-native";
 
-import { axisLabels, withSkia } from "@studio/charts";
-import type { BarChartProps } from "@studio/charts/components";
+import { withSkia } from "@studio/charts";
+import type { SpendBarsProps } from "@studio/charts/components";
 import { monthName, monthShort, parseKey, type DateKey } from "@studio/dates";
 import { formatMoneyForSpeech } from "@studio/money";
 import { useTokens } from "@studio/theme";
@@ -14,8 +14,8 @@ import { TYPE_LABELS } from "@/lib/investments/tax";
 
 import { dateLabel } from "./format";
 
-const BarChart = withSkia<BarChartProps>(() =>
-  import("@studio/charts/components").then((m) => ({ default: m.BarChart })),
+const SpendBars = withSkia<SpendBarsProps>(() =>
+  import("@studio/charts/components").then((m) => ({ default: m.SpendBars })),
 );
 
 export type Fmt = (minor: number) => string;
@@ -181,30 +181,11 @@ export function MonthBars({
   label: string;
 }) {
   const [selected, setSelected] = React.useState<number | null>(null);
-  const bars = React.useMemo(
-    () => data.map((d) => ({ key: d.key, value: d.amount })),
-    [data],
-  );
-  const labels = React.useMemo(
-    () =>
-      axisLabels(
-        data.map((d) => d.key),
-        "month",
-      ),
-    [data],
-  );
+  const bars = React.useMemo(() => data.map((d) => ({ key: d.key, value: d.amount })), [data]);
+  const picked = selected !== null ? data[selected] : undefined;
   return (
-    <BarChart
-      data={bars}
-      currency={currency}
-      locale={locale}
-      labels={labels}
-      selectedIndex={selected}
-      onSelect={setSelected}
-      height={110}
-      formatLabel={(i) =>
-        data[i] ? `${monthYear(data[i].key)} · ${fmt(data[i].amount)}` : ""
-      }
+    <View
+      accessible
       accessibilityLabel={`${label}. ${data
         .filter((d) => d.amount > 0)
         .map(
@@ -212,7 +193,17 @@ export function MonthBars({
             `${monthName(parseKey(d.key).month)}, ${formatMoneyForSpeech(d.amount, currency, { sign: "none", locale })}`,
         )
         .join("; ")}`}
-    />
+    >
+      <SpendBars
+        data={bars}
+        height={110}
+        xLabel={(key) => monthShort(parseKey(key).month)}
+        onPick={(i) => setSelected((s) => (s === i ? null : i))}
+      />
+      <Text variant="footnote" tone="secondary" numeric className="pt-1">
+        {picked ? `${monthYear(picked.key)} · ${fmt(picked.amount)}` : " "}
+      </Text>
+    </View>
   );
 }
 
