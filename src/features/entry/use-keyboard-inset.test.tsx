@@ -125,3 +125,14 @@ it("preserves iOS form-sheet padding including the accessory bar and clears it o
   expect(keyboard.value).toEqual({ inset: 0, visible: false });
   keyboard.unmount();
 });
+
+it("keeps web entry independent of native-only keyboard APIs", () => {
+  Platform.OS = "web";
+  jest.mocked(Keyboard.metrics).mockClear();
+  jest.mocked(Keyboard.isVisible).mockClear();
+  const keyboard = renderKeyboard();
+  expect(keyboard.value).toEqual({ inset: 0, visible: false });
+  expect(Keyboard.metrics).not.toHaveBeenCalled();
+  expect(Keyboard.isVisible).not.toHaveBeenCalled();
+  keyboard.unmount();
+});

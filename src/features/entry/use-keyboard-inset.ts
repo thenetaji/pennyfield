@@ -17,8 +17,8 @@ function remainingKeyboardInset(
 
 export function useKeyboardState(): { inset: number; visible: boolean } {
   const [keyboard, setKeyboard] = React.useState(() => ({
-    height: Keyboard.metrics()?.height ?? 0,
-    visible: Keyboard.isVisible(),
+    height: Platform.OS === "web" ? 0 : Keyboard.metrics?.()?.height ?? 0,
+    visible: Platform.OS === "web" ? false : Keyboard.isVisible?.() ?? false,
   }));
   const [windowSize, setWindowSize] = React.useState(() => {
     const height = Dimensions.get("window").height;
