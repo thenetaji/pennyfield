@@ -1,12 +1,12 @@
 name: Apps
 
 # Builds an app for sideloading: an unsigned IPA (SideStore) and a release-signed APK.
-# Tag `<app>-v1.2.3` builds both platforms, publishes a GitHub Release and updates sources/sidestore.json.
+# Tag `v1.2.3` builds both platforms, publishes a GitHub Release and updates sources/sidestore.json.
 on:
   workflow_dispatch:
     inputs:
       app:
-        description: App folder under apps/
+        description: App to build
         type: choice
         options: [finance]
         default: finance
@@ -16,12 +16,17 @@ on:
         options: [ios, android, both]
         default: both
   push:
-    tags: ['finance-v*']
+    tags: ['v*']
     # Builds on main (no release) save the shared caches; tag builds can only read caches from main.
     branches: [main]
     paths:
-      - 'apps/finance/**'
-      - 'packages/**'
+      - 'src/**'
+      - 'assets/**'
+      - 'targets/**'
+      - 'modules/**'
+      - 'plugins/**'
+      - 'app.json'
+      - 'package.json'
       - 'pnpm-lock.yaml'
       - 'tooling/ci/**'
       - '.github/workflows/apps.yml'
@@ -90,22 +95,20 @@ jobs:
       # pnpm skips dependency postinstall scripts, so copy Skia's prebuilt binaries explicitly.
       - name: Install Skia prebuilt libraries
         if: needs.meta.outputs.skia == 'true'
-        working-directory: apps/${{ env.APP }}
         run: pnpm exec install-skia
 
       - name: Stamp version
         run: node tooling/ci/apps.mjs stamp
 
       - name: Generate the native iOS project
-        working-directory: apps/${{ env.APP }}
         run: pnpm exec expo prebuild -p ios --clean --no-install
 
       - name: Cache CocoaPods
         uses: actions/cache@v4
         with:
-          path: apps/${{ env.APP }}/ios/Pods
+          path: ios/Pods
           # Podfile.lock doesn't exist before pod install, so key on what decides the pods.
-          key: pods-${{ env.APP }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', format('apps/{0}/package.json', env.APP)) }}
+          key: pods-${{ env.APP }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
           restore-keys: pods-${{ env.APP }}-${{ runner.os }}-
 
       # Compiler cache: native code that didn't change is reused instead of rebuilt.
@@ -128,11 +131,9 @@ jobs:
           restore-keys: ccache-ios-${{ env.APP }}-
 
       - name: Install pods
-        working-directory: apps/${{ env.APP }}
         run: cd ios && pod install && ccache -z
 
       - name: Archive (unsigned)
-        working-directory: apps/${{ env.APP }}
         run: |
           set -o pipefail
           mkdir -p build
@@ -163,16 +164,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-log
-          path: apps/${{ env.APP }}/build/xcodebuild.log
+          path: build/xcodebuild.log
           if-no-files-found: ignore
 
       # Ad-hoc signing (inside-out) lets SideStore read the App Group entitlements before it re-signs.
       - name: Ad-hoc codesign
-        working-directory: apps/${{ env.APP }}
         run: node ../../tooling/ci/apps.mjs codesign-ios
 
       - name: Package IPA
-        working-directory: apps/${{ env.APP }}
         run: |
           APP_BUNDLE=$(ls -d build/App.xcarchive/Products/Applications/*.app | head -n 1)
           mkdir -p build/ipa/Payload
@@ -183,7 +182,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ipa
-          path: apps/${{ env.APP }}/build/${{ env.APP_NAME }}-${{ env.VERSION }}.ipa
+          path: build/${{ env.APP_NAME }}-${{ env.VERSION }}.ipa
           if-no-files-found: error
 
   android:
@@ -218,14 +217,12 @@ jobs:
 
       - name: Install Skia prebuilt libraries
         if: needs.meta.outputs.skia == 'true'
-        working-directory: apps/${{ env.APP }}
         run: pnpm exec install-skia
 
       - name: Stamp version
         run: node tooling/ci/apps.mjs stamp
 
       - name: Generate the native Android project
-        working-directory: apps/${{ env.APP }}
         run: pnpm exec expo prebuild -p android --clean --no-install
 
       # RN 0.86 pins NDK 27.1 and build-tools 36; the runner image may lack them, so install them up front.
@@ -238,7 +235,7 @@ jobs:
 
       # Public-repo Linux runners have 4 cores: a bigger heap, parallel work and the Gradle build cache; arm64 only for sideloading.
       - name: Tune Gradle
-        working-directory: apps/${{ env.APP }}/android
+        working-directory: android
         run: |
           cat >> gradle.properties <<'EOF'
 
@@ -266,10 +263,10 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          node tooling/ci/apps.mjs sign-android "apps/$APP/android/app/build.gradle"
+          node tooling/ci/apps.mjs sign-android "android/app/build.gradle"
 
       - name: Build APK
-        working-directory: apps/${{ env.APP }}/android
+        working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -277,7 +274,6 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon --max-workers=4 --stacktrace -I "$RUNNER_TEMP/ci.init.gradle"
 
       - name: Rename APK
-        working-directory: apps/${{ env.APP }}
         run: |
           mkdir -p build
           cp android/app/build/outputs/apk/release/app-release.apk "build/${APP_NAME}-${VERSION}.apk"
@@ -286,7 +282,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: apps/${{ env.APP }}/build/${{ env.APP_NAME }}-${{ env.VERSION }}.apk
+          path: build/${{ env.APP_NAME }}-${{ env.VERSION }}.apk
           if-no-files-found: error
 
   release:
@@ -316,12 +312,12 @@ jobs:
         with:
           ref: ${{ github.ref }}
           path: tagged
-          sparse-checkout: apps/${{ env.APP }}/CHANGELOG.md
+          sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
 
       - name: Release notes
         run: |
-          f="tagged/apps/${APP}/CHANGELOG.md"
+          f="tagged/CHANGELOG.md"
           if [ -f "$f" ]; then
             awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## / {exit} on {print}' "$f" > notes.md
           fi

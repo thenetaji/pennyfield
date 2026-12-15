@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/finance/assets/images/icon.png" width="104" alt="Pennyfield app icon: a white P whose bowl is a coin, on black" />
+  <img src="assets/images/icon.png" width="104" alt="Pennyfield app icon: a white P whose bowl is a coin, on black" />
 </p>
 
 <h1 align="center">Pennyfield</h1>
@@ -65,7 +65,7 @@ Pennyfield isn't on the App Store. Install the `.ipa` with [SideStore](https://s
 3. In SideStore, open **My Apps**, tap **+** and choose the file.
 4. Turn on **Background Refresh** in SideStore. A free Apple ID signs apps for 7 days, and SideStore renews them for you.
 
-[apps/finance/docs/SIDELOAD.md](apps/finance/docs/SIDELOAD.md) has the details.
+[docs/SIDELOAD.md](docs/SIDELOAD.md) has the details.
 
 ### Android
 
@@ -88,23 +88,23 @@ Small updates arrive on their own the next time you open the app. A new install 
 <details>
 <summary><b>For developers</b></summary>
 
-Pennyfield is an Expo app (SDK 57, React Native 0.86) in a pnpm monorepo:
+Pennyfield is one Expo app (SDK 57, React Native 0.86):
 
 | Folder | What's inside |
 | --- | --- |
-| `apps/finance` | The app: screens (expo-router), SQLite with Drizzle, the widget (`targets/`), the logo (`assets/logo`). |
-| `packages/theme`, `ui`, `icons`, `motion` | The dark monochrome kit, also published on its own as [thenetaji/ui](https://github.com/thenetaji/ui). |
-| `packages/charts`, `money`, `dates`, `data` | Skia charts, integer money, calendar maths and data helpers. |
+| `src` | The app: screens (`src/app`, expo-router), features, SQLite with Drizzle. The widget is in `targets/`, the logo in `assets/logo`. |
+| `src/kit/theme`, `ui`, `icons`, `motion` | The dark monochrome kit, also published on its own as [thenetaji/ui](https://github.com/thenetaji/ui). |
+| `src/kit/charts`, `money`, `dates`, `data` | Skia charts, integer money, calendar maths and data helpers. |
 | `tooling` | The screenshot and end-to-end harness. |
 
 ```sh
 pnpm install
-pnpm dev:finance            # Expo dev server
-pnpm verify                 # typecheck, lint, tests and an iOS bundle
-pnpm screenshots --app finance
+pnpm start           # Expo dev server
+pnpm verify          # typecheck, lint, tests and an iOS bundle
+pnpm screenshots
 ```
 
-[docs/DEV.md](docs/DEV.md) covers commands and layout, and [docs/CONVENTIONS.md](docs/CONVENTIONS.md) the rules. App docs are in [apps/finance/docs](apps/finance/docs), and what changed is in the [changelog](apps/finance/CHANGELOG.md).
+[docs/DEV.md](docs/DEV.md) covers commands and layout, and [docs/CONVENTIONS.md](docs/CONVENTIONS.md) the rules. App docs are in [docs](docs), and what changed is in the [changelog](CHANGELOG.md).
 
 Flow, the music player that started here, is now [Pawse](https://github.com/thenetaji/pawse-music). `sources/` stays so older Flow installs keep updating.
 

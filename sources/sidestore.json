@@ -8,7 +8,7 @@
       "bundleIdentifier": "com.thenetaji.cadence",
       "developerName": "thenetaji",
       "localizedDescription": "Pennyfield",
-      "iconURL": "https://raw.githubusercontent.com/thenetaji/studio/main/apps/finance/assets/images/icon.png",
+      "iconURL": "https://raw.githubusercontent.com/thenetaji/studio/main/assets/images/icon.png",
       "versions": [
         {
           "version": "0.9.0",

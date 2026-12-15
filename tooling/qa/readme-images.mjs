@@ -1,8 +1,8 @@
 // Builds the README images: each screenshot in an iPhone 14 Pro frame from devices.css (MIT), one per feature,
 // and a hero with four. Shoot the screens at the frame's screen size, under its status bar:
 //   SHOTS_VIEWPORT=390x776 SHOTS_SCHEMES=dark SHOTS_OUT=.shots-readme \
-//     SHOTS_ONLY=home,activity,insights-analyzer,budgets,invest-page,add-filled pnpm screenshots --app finance
-//   node tooling/qa/readme-images.mjs apps/finance/.shots-readme docs/images
+//     SHOTS_ONLY=home,activity,insights-analyzer,budgets,invest-page,add-filled pnpm screenshots
+//   node tooling/qa/readme-images.mjs .shots-readme docs/images
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
