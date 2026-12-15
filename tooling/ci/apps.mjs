@@ -6,7 +6,8 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const env = process.env;
-const appJson = (app) => path.join(root, "apps", app, "app.json");
+// The app lives at the repo root; `app` names it in cache keys and the rolling "<app>-latest" release.
+const appJson = () => path.join(root, "app.json");
 const readExpo = (app) =>
   JSON.parse(fs.readFileSync(appJson(app), "utf8")).expo;
 const fail = (msg) => {
@@ -21,7 +22,7 @@ function output(values) {
   console.log(lines.join("\n"));
 }
 
-// Tag `<app>-v1.2.3` builds both platforms and releases; manual runs take the inputs.
+// Tag `v1.2.3` builds both platforms and releases; manual runs take the inputs.
 function meta() {
   const tag = env.GITHUB_REF_TYPE === "tag" ? env.GITHUB_REF_NAME : "";
   // Pushes to main build Finance (no release) to warm the shared caches.
@@ -31,14 +32,14 @@ function meta() {
   let version;
   let versionCode;
   if (tag) {
-    const m = /^([a-z0-9-]+)-v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
-    if (!m) fail(`Tag ${tag} is not <app>-v<major>.<minor>.<patch>`);
-    const [, a, major, minor, patch] = m;
+    const m = /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag);
+    if (!m) fail(`Tag ${tag} is not v<major>.<minor>.<patch>`);
+    const [, major, minor, patch] = m;
     if (+minor > 99 || +patch > 99)
       fail(
         "minor and patch must be below 100 (versionCode = major*10000+minor*100+patch)",
       );
-    app = a;
+    app = "finance";
     platforms = "both";
     version = `${+major}.${+minor}.${+patch}`;
     versionCode = +major * 10000 + +minor * 100 + +patch;
@@ -49,7 +50,7 @@ function meta() {
   versionCode ??= Number(env.GITHUB_RUN_NUMBER || 1);
   const deps =
     JSON.parse(
-      fs.readFileSync(path.join(root, "apps", app, "package.json"), "utf8"),
+      fs.readFileSync(path.join(root, "package.json"), "utf8"),
     ).dependencies ?? {};
   output({
     app,
@@ -258,7 +259,7 @@ function sidestore(ipaPath) {
       bundleIdentifier: expo.ios.bundleIdentifier,
       developerName: owner,
       localizedDescription: expo.name,
-      iconURL: `https://raw.githubusercontent.com/${repo}/${env.DEFAULT_BRANCH || "main"}/apps/${env.APP}/assets/images/icon.png`,
+      iconURL: `https://raw.githubusercontent.com/${repo}/${env.DEFAULT_BRANCH || "main"}/assets/images/icon.png`,
       versions: [],
     };
     source.apps.push(entry);

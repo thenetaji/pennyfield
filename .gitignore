@@ -39,18 +39,20 @@ yarn-error.*
 example
 
 # generated native folders
-/apps/*/ios
-/apps/*/android
+/ios
+/android
 
 # reference repos (GPL-3.0, read-only inspiration, never copy code)
 .reference/
 
 # tooling output
 .screenshots*/
+.shots-*/
+.export-*/
 .export-*/
 
 # Skia web wasm (copied by tooling/qa/screenshots.mjs)
-apps/*/public/canvaskit.wasm
+public/canvaskit.wasm
 .review/
 .e2e/
-.turbo/
+.probe/
