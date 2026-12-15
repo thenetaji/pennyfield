@@ -15,10 +15,15 @@ const routes = JSON.parse(
   readFileSync(join(root, "qa/screenshot-routes.json"), "utf8"),
 ).filter((r) => !only || only.some((prefix) => r.name.startsWith(prefix)));
 
-if (!process.env.SKIP_EXPORT) exportWeb(exportDir);
+// SHOTS_BASE=http://localhost:8081 shoots a running `pnpm web` (Metro rebuilds only what changed) instead of exporting.
+const devBase = process.env.SHOTS_BASE;
+if (devBase) ensureCanvaskit();
+else if (!process.env.SKIP_EXPORT) exportWeb(exportDir);
 else ensureCanvaskit();
 
-const { base, close: closeServer } = await serveWeb(exportDir);
+const { base, close: closeServer } = devBase
+  ? { base: devBase.replace(/\/$/, ""), close: async () => {} }
+  : await serveWeb(exportDir);
 
 if (!only) rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });

@@ -109,7 +109,7 @@ import {
   formatMoneyForSpeech,
   minorDigits,
 } from "@pennyfield/money";
-import { haptic, useTokens } from "@pennyfield/theme";
+import { haptic, kindColors, useTokens } from "@pennyfield/theme";
 
 export type FormParams = {
   kind?: string;
@@ -277,8 +277,13 @@ function TransactionForm({
     ["expense", "lent", "repaid_by_me", "transfer"].includes(draft.kind) &&
     !(isTransfer && draft.transferAccountId === fundingMain.id);
   const isLend = isLendingKind(draft.kind);
-  // Monochrome: every kind uses the accent (white on the dark theme); the segment label says which kind it is.
-  const kindColor = colors.accent;
+  const kindColor = isTransfer
+    ? kindColors.transfer
+    : isLend
+      ? kindColors.lend
+      : draft.kind === "income"
+        ? kindColors.income
+        : kindColors.expense;
   const person = people.find((p) => p.id === draft.personId);
   // Ask reads the photo or sentence and shows cards to save; the empty form closes first.
   const fillWithAi = () => {

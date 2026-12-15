@@ -3,7 +3,6 @@ import { View } from "react-native";
 
 import { MASK } from "@pennyfield/money";
 
-import { withAlpha } from "@pennyfield/theme";
 
 import { useTweenedColor } from "../../lib/tint";
 import { Pressable } from "../ui/pressable";
@@ -65,7 +64,7 @@ function AmountReadout({
         <Text
           variant="title2"
           tone="secondary"
-          style={color ? { color: withAlpha(tint, 0.6) } : undefined}
+          style={color ? { color: tint } : undefined}
           numberOfLines={1}
         >
           {symbol}
@@ -74,7 +73,7 @@ function AmountReadout({
           value={masked ? MASK : value === "" ? "0" : value}
           variant="amountEntry"
           tone={empty ? "tertiary" : "default"}
-          color={color ? (empty ? withAlpha(tint, 0.45) : tint) : undefined}
+          color={color ? tint : undefined}
           align="left"
           dropNew
           fit

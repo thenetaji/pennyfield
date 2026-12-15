@@ -102,9 +102,9 @@ function KeyCell({
   const base = isDark ? colors.elevated : isDigitLike ? colors.surface : colors.fill;
   const down = isDark ? colors.fill : "#E4E1DA";
   const saveFill = useTweenedColor(saveColor ?? colors.accent);
-  const onSave = saveColor
-    ? readableOn(saveFill, "#141210", "#FFFFFF")
-    : colors.onAccent;
+  // A tinted Save stays solid while it waits; only its label fades. Dimming the whole key turned it muddy.
+  const tintedOff = Boolean(saveColor) && saveDisabled;
+  const onSave = saveColor ? readableOn(saveFill, "#141210", "#FFFFFF") : colors.onAccent;
   const label = isSave ? "Save" : (speech[keyName] ?? keyName);
 
   // Save key morphs into a check (scale + rotate spring) before the sheet dismisses.
@@ -161,7 +161,7 @@ function KeyCell({
       style={{
         height,
         backgroundColor: isSave ? saveFill : pressed ? down : base,
-        opacity: isSave ? (saveDisabled ? 0.4 : pressed ? 0.85 : 1) : 1,
+        opacity: isSave ? (tintedOff ? 1 : saveDisabled ? 0.4 : pressed ? 0.85 : 1) : 1,
       }}
     >
       {keyName === "backspace" ? (
@@ -172,7 +172,7 @@ function KeyCell({
             <Text
               variant="headline"
               maxFontSizeMultiplier={dynamicType.keypad}
-              style={{ color: onSave }}
+              style={{ color: onSave, opacity: tintedOff ? 0.45 : 1 }}
               className="text-[19px] font-semibold"
             >
               Save

@@ -576,3 +576,11 @@ export function glassControl(isDark: boolean): { backgroundColor: string; border
     ? { backgroundColor: "rgba(255,255,255,0.09)", borderColor: "rgba(255,255,255,0.14)" }
     : { backgroundColor: "rgba(0,0,0,0.05)", borderColor: "rgba(0,0,0,0.08)" };
 }
+
+/** Entry kinds in the add sheet: solid hues matched in brightness so no kind shouts over the others on black. */
+export const kindColors = {
+  expense: "#FF6B61",
+  income: "#34D17A",
+  transfer: "#5E9BFF",
+  lend: "#FFB340",
+} as const;

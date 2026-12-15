@@ -2,6 +2,13 @@
 
 All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.9.0 update - 2026-12-15
+
+### Changed
+- **Insights, All time:** calmer, in white and grey; red only when more went out than came in. Saved shows its share of income and a monthly figure, and Came in and Went out each show theirs.
+- **By year:** each year says how many months it covers ("6 months", "9 months so far") and what came in and went out a month, so a part year compares fairly with a full one.
+- **Add sheet:** Expense, Income, Transfer and Lend have their colours back: coral, green, blue and amber on the tab, the amount and the Save key.
+
 ## [0.9.0] - 2026-12-12
 
 ### Changed

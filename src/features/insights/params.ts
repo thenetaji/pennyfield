@@ -57,12 +57,20 @@ export function firstParam(
   return Array.isArray(value) ? value[0] : value;
 }
 
+const kindOf = (value: string | undefined): InsightsKind =>
+  value === "income" ? "income" : value === "expense" ? "expense" : "both";
+
 /** Initial view from route params. Unknown or malformed values fall back to the defaults. */
 export function parseInsightsParams(
   params: InsightsParams,
   today: DateKey,
   settings: PeriodSettings,
 ): { view: InsightsView; select: string | null } {
+  if (params.period === "all")
+    return {
+      view: { type: "custom", anchor: today, custom: null, kind: kindOf(params.kind), all: true },
+      select: params.select ? params.select : null,
+    };
   const asType = PERIODS.find((p) => p === params.period);
   const hasRange =
     params.from !== undefined &&
@@ -71,12 +79,7 @@ export function parseInsightsParams(
     KEY.test(params.to);
   const type: PeriodType =
     asType === "custom" && !hasRange ? "month" : (asType ?? "month");
-  const kind: InsightsKind =
-    params.kind === "income"
-      ? "income"
-      : params.kind === "expense"
-        ? "expense"
-        : "both";
+  const kind = kindOf(params.kind);
   const offset = Math.max(
     -120,
     Math.min(0, Number.parseInt(params.offset ?? "0", 10) || 0),

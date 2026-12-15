@@ -45,6 +45,7 @@ import {
   periodLabel,
   addMonths,
   periodFor,
+  type DateKey,
   type Period,
   type PeriodSettings,
 } from "@pennyfield/dates";
@@ -302,12 +303,17 @@ export default function InsightsScreen() {
       spans.push(y);
       y = periodFor("year", addMonths(y.from, 12), periodSettings);
     }
-    return monthlyTotals(lines.lines, spans, lines.ctx).map((t, i) => ({
-      key: t.key,
-      label: periodLabel(spans[i]!),
-      income: t.income,
-      spent: t.spent,
-    }));
+    return monthlyTotals(lines.lines, spans, lines.ctx).map((t, i) => {
+      const span = spans[i]!;
+      return {
+        key: t.key,
+        label: periodLabel(span),
+        income: t.income,
+        spent: t.spent,
+        months: monthsCovered(span.from > allFrom ? span.from : allFrom, span.to < today ? span.to : today),
+        current: span.to >= today,
+      };
+    });
   }, [view.all, allFrom, today, periodSettings, lines]);
   const context = React.useMemo<InsightsContext>(
     () => ({ period, kind, scope }),
@@ -541,6 +547,7 @@ export default function InsightsScreen() {
                   <AllTimeSummary
                     income={income.total}
                     spent={spending.total}
+                    months={monthsCovered(allFrom, today)}
                     years={years}
                     yearTitle={taxStart === 1 ? "By year" : "By financial year"}
                     currency={currency}
@@ -829,4 +836,11 @@ export default function InsightsScreen() {
       </ScrollView>
     </View>
   );
+}
+
+/** Calendar months touched by a range of day keys, both ends included. */
+function monthsCovered(from: DateKey, to: DateKey) {
+  const [fy, fm] = from.split("-").map(Number) as [number, number];
+  const [ty, tm] = to.split("-").map(Number) as [number, number];
+  return Math.max(1, (ty - fy) * 12 + (tm - fm) + 1);
 }
