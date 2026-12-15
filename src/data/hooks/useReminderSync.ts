@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import { AppState } from "react-native";
+import { useEffect, useRef } from "react";
+import { useRouter } from "expo-router";
+import { AppState, Platform } from "react-native";
 import { useDb } from "@/db/context";
 import { rescheduleAll, setRemindersActive } from "@/lib/reminders";
 
@@ -9,6 +10,8 @@ import { rescheduleAll, setRemindersActive } from "@/lib/reminders";
  */
 export function useReminderSync(): void {
   const db = useDb();
+  const router = useRouter();
+  const lastOpened = useRef<string | null>(null);
   useEffect(() => {
     setRemindersActive(true);
     const run = () => void rescheduleAll(db).catch(() => undefined);
@@ -16,9 +19,32 @@ export function useReminderSync(): void {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") run();
     });
+    let disposed = false;
+    let responseSubscription: { remove(): void } | undefined;
+    if (Platform.OS !== "web") {
+      // Lazy loading keeps web and builds without notifications usable.
+      void import("expo-notifications").then((notifications) => {
+        const open = (response: import("expo-notifications").NotificationResponse | null) => {
+          if (response?.notification.request.content.data?.kind === "balance_check") {
+            const key = `${response.notification.request.identifier}:${response.notification.date}`;
+            if (lastOpened.current === key) return;
+            lastOpened.current = key;
+            router.push("/accounts/check");
+            void notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+          }
+        };
+        if (disposed) return;
+        responseSubscription = notifications.addNotificationResponseReceivedListener(open);
+        void notifications.getLastNotificationResponseAsync().then((response) => {
+          if (!disposed) open(response);
+        }).catch(() => undefined);
+      }).catch(() => undefined);
+    }
     return () => {
+      disposed = true;
+      responseSubscription?.remove();
       subscription.remove();
       setRemindersActive(false);
     };
-  }, [db]);
+  }, [db, router]);
 }

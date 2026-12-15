@@ -4,92 +4,106 @@ import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@pennyfield/icons";
+import { formatMoney, minorDigits } from "@pennyfield/money";
 import { haptic, useTokens } from "@pennyfield/theme";
 import { Button, Pressable, Text } from "@pennyfield/ui";
 
 import { useActions } from "@/data/actions";
+import { useSetting } from "@/data/hooks";
 
 type Page = {
   icon: string;
   title: string;
-  lines: readonly string[];
-  example?: readonly [string, string][];
+  description: string;
+  example: readonly [string, string][];
 };
 
-const PAGES: readonly Page[] = [
-  {
-    icon: "pencil",
-    title: "Title and category",
-    lines: [
-      "Title is who you paid or what for.",
-      "Category is the kind of money.",
-      "Type a title once. Next time its category fills in by itself.",
-    ],
-    example: [
-      ["Swiggy", "Food"],
-      ["Rent", "Home"],
-      ["Uber", "Transport"],
-      ["Salary", "Income"],
-    ],
-  },
-  {
-    icon: "square.grid.2x2",
-    title: "Keep categories few",
-    lines: [
-      "About ten is enough. Fewer categories make clearer charts.",
-      "Pick by what you'd want to cut back on, not by shop.",
-    ],
-    example: [
-      ["Spending", "Food · Groceries · Home · Bills"],
-      ["", "Transport · Shopping · Health · Fun"],
-      ["Income", "Salary · Business · Interest"],
-    ],
-  },
-  {
-    icon: "tag.fill",
-    title: "Notes and tags are optional",
-    lines: [
-      "Note: a detail you'd forget, like what you bought.",
-      "Tag: something across categories, like a trip or a wedding.",
-      "Not sure? Skip both.",
-    ],
-  },
-  {
-    icon: "arrow.left.arrow.right",
-    title: "Moving money isn't spending",
-    lines: [
-      "Bank to wallet, paying a card bill, buying an FD or bond: use Transfer.",
-      "Interest and payouts count as income.",
-    ],
-  },
-  {
-    icon: "briefcase.fill",
-    title: "Business money",
-    lines: [
-      "Turn on Business for a category in Categories.",
-      "Its entries stay out of your personal totals and get their own page.",
-    ],
-  },
-  {
-    icon: "chart.line.uptrend.xyaxis",
-    title: "Investments",
-    lines: [
-      "Swipe left on Activity to see FDs and bonds.",
-      "Add one with the amount, rate and dates, or import your bond reports (Stable Bonds, Wint Wealth).",
-    ],
-  },
-];
+function guidePages(
+  currency: string,
+  includeAdvanced: boolean,
+): readonly Page[] {
+  const amount = (major: number) =>
+    formatMoney(Math.round(major * 10 ** minorDigits(currency)), currency, {
+      sign: "none",
+    });
+  const essentials: readonly Page[] = [
+    {
+      icon: "pencil",
+      title: "Record a transaction",
+      description:
+        "Enter an amount, describe what you paid for, and choose a category. Add a note or receipt when you need more detail.",
+      example: [
+        ["Amount", amount(5)],
+        ["Description", "Coffee"],
+        ["Category", "Food & Drink"],
+      ],
+    },
+    {
+      icon: "square.grid.2x2",
+      title: "Accounts and categories",
+      description:
+        "Accounts show where your money is. Categories group similar transactions so you can see where it goes.",
+      example: [
+        ["Account", "Cash"],
+        ["Category", "Groceries"],
+        ["Amount", amount(30)],
+      ],
+    },
+    {
+      icon: "arrow.left.arrow.right",
+      title: "Move money with a transfer",
+      description:
+        "Choose Transfer when moving money between your accounts or paying your credit card bill. Transfers stay out of spending and income totals.",
+      example: [
+        ["From", "Bank account"],
+        ["To", "Cash"],
+        ["Amount", amount(50)],
+      ],
+    },
+  ];
+  if (!includeAdvanced) return essentials;
+  return [
+    ...essentials,
+    {
+      icon: "briefcase.fill",
+      title: "Track business separately",
+      description:
+        "Turn on Business for a category in Categories. Its transactions get their own totals and stay out of personal spending.",
+      example: [
+        ["Category", "Business"],
+        ["Shown in", "Business totals"],
+      ],
+    },
+    {
+      icon: "chart.line.uptrend.xyaxis",
+      title: "Track your investments",
+      description:
+        "Add a deposit or bond in Investments with its amount, rate and maturity date. Record interest and repayments as they arrive.",
+      example: [
+        ["Amount invested", amount(1000)],
+        ["Interest rate", "4%"],
+      ],
+    },
+  ];
+}
 
-/** Short how-to: shown once after setup, and again from Settings. */
+/** Shown after currency setup and available again from Settings. */
 export function GuideScreen() {
   const router = useRouter();
   const actions = useActions();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { colors } = useTokens();
+  const [currency] = useSetting("display_currency");
+  const [guideSeen] = useSetting("guide_seen");
+  const [firstRun] = React.useState(() => !guideSeen);
+  const pages = React.useMemo(
+    () => guidePages(currency, !firstRun),
+    [currency, firstRun],
+  );
   const scroller = React.useRef<ScrollView>(null);
   const [page, setPage] = React.useState(0);
-  const last = page === PAGES.length - 1;
+  const last = page === pages.length - 1;
 
   const close = () => {
     actions.settings.set("guide_seen", true);
@@ -99,16 +113,33 @@ export function GuideScreen() {
 
   const next = () => {
     haptic("selection");
-    if (last) return close();
-    scroller.current?.scrollTo({ x: (page + 1) * width, animated: true });
+    if (last) {
+      if (!firstRun) return close();
+      actions.settings.set("guide_seen", true);
+      router.replace("/transaction/new");
+      return;
+    }
+    const nextPage = page + 1;
+    setPage(nextPage);
+    scroller.current?.scrollTo({ x: nextPage * width, animated: true });
   };
 
   return (
-    <View className="flex-1 bg-bg" style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}>
-      <View className="flex-row justify-end px-5 py-2">
+    <View
+      className="flex-1 bg-bg"
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}
+    >
+      <View className="flex-row items-center justify-between px-6 py-3">
+        <Text
+          variant="footnote"
+          tone="secondary"
+          accessibilityLiveRegion="polite"
+        >
+          {`${page + 1} of ${pages.length}`}
+        </Text>
         <Pressable role="button" onPress={close} hitSlop={12}>
           <Text variant="callout" tone="secondary">
-            {last ? "Close" : "Skip"}
+            {firstRun ? "Skip" : "Close"}
           </Text>
         </Pressable>
       </View>
@@ -117,64 +148,78 @@ export function GuideScreen() {
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+        onMomentumScrollEnd={(event) =>
+          setPage(
+            Math.max(
+              0,
+              Math.min(
+                pages.length - 1,
+                Math.round(event.nativeEvent.contentOffset.x / width),
+              ),
+            ),
+          )
+        }
       >
-        {PAGES.map((p) => (
-          <View key={p.title} style={{ width }} className="justify-center px-8">
-            <View
-              className="mb-8 h-16 w-16 items-center justify-center rounded-[20px]"
-              style={{ backgroundColor: colors.accent }}
-            >
-              <AppIcon name={p.icon} size={30} color={colors.onAccent} />
+        {pages.map((item) => (
+          <ScrollView
+            key={item.title}
+            style={{ width }}
+            contentContainerClassName="grow justify-center px-6 py-6"
+            showsVerticalScrollIndicator={false}
+          >
+            <View className="mb-6">
+              <AppIcon name={item.icon} size={30} color={colors.text} />
             </View>
-            <Text variant="title1">{p.title}</Text>
-            <View className="mt-4 gap-3">
-              {p.lines.map((line) => (
-                <Text key={line} variant="body" tone="secondary">
-                  {line}
-                </Text>
+            <Text variant="title1" accessibilityRole="header">
+              {item.title}
+            </Text>
+            <Text variant="body" tone="secondary" className="mt-3">
+              {item.description}
+            </Text>
+            <View className="mt-6 overflow-hidden rounded-2xl bg-surface">
+              {item.example.map(([label, value], index) => (
+                <View
+                  key={label}
+                  className="flex-row items-center justify-between gap-4 px-4 py-4"
+                  style={
+                    index > 0
+                      ? {
+                          borderTopWidth: 0.5,
+                          borderTopColor: colors.separator,
+                        }
+                      : undefined
+                  }
+                >
+                  <Text variant="subhead" tone="secondary" className="shrink">
+                    {label}
+                  </Text>
+                  <Text variant="body" className="shrink text-right">
+                    {value}
+                  </Text>
+                </View>
               ))}
             </View>
-            {p.example ? (
-              <View className="mt-8 overflow-hidden rounded-[22px] bg-surface">
-                {p.example.map(([left, right], i) => (
-                  <View
-                    key={`${left}${right}`}
-                    className="flex-row items-center justify-between px-4 py-3.5"
-                    style={
-                      i > 0
-                        ? { borderTopWidth: 0.5, borderTopColor: colors.separator }
-                        : null
-                    }
-                  >
-                    <Text variant="body" className="font-medium">
-                      {left}
-                    </Text>
-                    <Text variant="subhead" tone="secondary" className="ml-4 shrink text-right">
-                      {right}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
+          </ScrollView>
         ))}
       </ScrollView>
-      <View className="flex-row justify-center gap-2 py-6">
-        {PAGES.map((p, i) => (
+      <View
+        className="flex-row justify-center gap-2 py-5"
+        accessibilityElementsHidden
+      >
+        {pages.map((item, index) => (
           <View
-            key={p.title}
+            key={item.title}
             className="h-1.5 rounded-full"
             style={{
-              width: i === page ? 20 : 6,
-              backgroundColor: i === page ? colors.accent : colors.fill,
+              width: index === page ? 20 : 6,
+              backgroundColor: index === page ? colors.accent : colors.fill,
             }}
           />
         ))}
       </View>
       <View className="px-5">
         <Button size="lg" onPress={next}>
-          {last ? "Start" : "Next"}
+          {last ? (firstRun ? "Add your first transaction" : "Done") : "Next"}
         </Button>
       </View>
     </View>

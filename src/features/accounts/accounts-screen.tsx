@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 
-import { Amount, EmptyState, HeaderButton, barRight, Card, Pressable, Text } from "@pennyfield/ui";
+import { Amount, Button, EmptyState, HeaderButton, barRight, Card, Pressable, Text } from "@pennyfield/ui";
 import { AppIcon } from "@pennyfield/icons";
 import { useActions } from "@/data/actions";
 import { useAccounts, useRateLookup, useSetting } from "@/data/hooks";
@@ -123,7 +123,14 @@ export function AccountsScreen() {
           </Text>
         ) : null}
       </View>
-      {editing ? null : <NetWorthCard locale={locale} />}
+      {editing ? null : (
+        <View className="gap-4">
+          <View className="px-4">
+            <Button variant="secondary" onPress={() => router.push("/accounts/check")}>Check balances</Button>
+          </View>
+          <NetWorthCard locale={locale} />
+        </View>
+      )}
       <Card className="mx-4 p-0">
         {editing ? (
           <ReorderList

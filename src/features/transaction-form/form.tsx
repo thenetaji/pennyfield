@@ -6,6 +6,7 @@ import {
   Platform,
   ScrollView,
   View,
+  type TextInput,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useShallow } from "zustand/react/shallow";
@@ -19,7 +20,6 @@ import {
   Pressable,
   SegmentedControl,
   Text,
-  EdgeFade,
 } from "@pennyfield/ui";
 import { Keypad, type KeypadKey } from "@pennyfield/ui";
 import { AppIcon } from "@pennyfield/icons";
@@ -49,7 +49,9 @@ import { CategoryRowView } from "@/features/transaction-form/category-row";
 import { guessCategories } from "@/lib/quick-line/guess";
 import { FormChip, Hairline } from "@/features/transaction-form/chips";
 import { ShakeView } from "@/features/transaction-form/shake-view";
-import { useKeyboardInset } from "@/features/entry/use-keyboard-inset";
+import { useKeyboardState } from "@/features/entry/use-keyboard-inset";
+import { AddFavourites } from "@/features/transaction-form/favourites";
+import type { AddFavourite } from "@/db/repos/settings";
 import {
   pickReceipt,
   RECEIPT_OPTIONS,
@@ -159,7 +161,7 @@ function TransactionForm({
 }: TransactionFormProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const keyboardInset = useKeyboardInset();
+  const { inset: keyboardInset, visible: keyboardVisible } = useKeyboardState();
   const { colors } = useTokens();
   const actions = useActions();
   const settings = useSettings();
@@ -288,7 +290,10 @@ function TransactionForm({
   // Ask reads the photo or sentence and shows cards to save; the empty form closes first.
   const fillWithAi = () => {
     router.back();
-    setTimeout(() => router.push({ pathname: "/explore/ask", params: { attach: "1" } }), 350);
+    setTimeout(
+      () => router.push({ pathname: "/explore/ask", params: { attach: "1" } }),
+      350,
+    );
   };
   const crossCurrency = isTransfer && fromCurrency !== toCurrency;
   const budgets = useBudgets(
@@ -345,8 +350,66 @@ function TransactionForm({
   const [inputFocus, setInputFocus] = React.useState<"title" | "memo" | null>(
     null,
   );
-  const [areaHeight, setAreaHeight] = React.useState(0);
-  const [cardHeight, setCardHeight] = React.useState(0);
+  const [detailsOpen, setDetailsOpen] = React.useState(() => {
+    const current = get();
+    return !!(
+      current.memo ||
+      current.tagIds.length ||
+      current.receipts.length ||
+      current.repeat ||
+      linkedRule
+    );
+  });
+  const scroller = React.useRef<ScrollView>(null);
+  const scrollViewport = React.useRef<View>(null);
+  const titleInput = React.useRef<TextInput>(null);
+  const memoInput = React.useRef<TextInput>(null);
+  const scrollY = React.useRef(0);
+  const wasKeyboardVisible = React.useRef(keyboardVisible);
+  const [viewportHeight, setViewportHeight] = React.useState(0);
+  const textEditing = inputFocus !== null || keyboardVisible;
+
+  const revealInput = React.useCallback(() => {
+    const input =
+      inputFocus === "memo"
+        ? memoInput.current
+        : inputFocus === "title"
+          ? titleInput.current
+          : null;
+    if (!input || !scroller.current) return;
+    input.measureInWindow((_x, y, _width, height) => {
+      scrollViewport.current?.measureInWindow(
+        (_sx, top, _sw, visibleHeight) => {
+          const bottom = top + visibleHeight - 16;
+          if (y + height > bottom)
+            scroller.current?.scrollTo({
+              y: Math.max(0, scrollY.current + y + height - bottom),
+              animated: true,
+            });
+          else if (y < top + 8)
+            scroller.current?.scrollTo({
+              y: Math.max(0, scrollY.current + y - top - 8),
+              animated: true,
+            });
+        },
+      );
+    });
+  }, [inputFocus]);
+
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(revealInput);
+    return () => cancelAnimationFrame(frame);
+  }, [revealInput, keyboardInset, keyboardVisible, viewportHeight]);
+
+  React.useEffect(() => {
+    if (wasKeyboardVisible.current && !keyboardVisible) {
+      titleInput.current?.blur();
+      memoInput.current?.blur();
+      setInputFocus(null);
+      setKeypadOpen(true);
+    }
+    wasKeyboardVisible.current = keyboardVisible;
+  }, [keyboardVisible]);
   const [initialMinute] = React.useState(() => minuteOfDay(get().occurredAt));
   const [catShake, setCatShake] = React.useState(0);
   const [splitShake, setSplitShake] = React.useState(0);
@@ -374,16 +437,23 @@ function TransactionForm({
     const c = contextFor(d);
     const why = saveBlock(d, c);
     if (why === "category") {
+      Keyboard.dismiss();
+      scroller.current?.scrollTo({ y: 0, animated: true });
       setCatShake((n) => n + 1);
       haptic("error");
       return;
     }
     if (why === "person") {
+      Keyboard.dismiss();
+      scroller.current?.scrollTo({ y: 0, animated: true });
       setPersonShake((n) => n + 1);
       haptic("error");
       return;
     }
     if (why === "split_category") {
+      Keyboard.dismiss();
+      scroller.current?.scrollTo({ y: 0, animated: true });
+      setDetailsOpen(true);
       setSplitShake((n) => n + 1);
       haptic("error");
       return;
@@ -614,6 +684,8 @@ function TransactionForm({
   };
 
   const startSplitting = () => {
+    Keyboard.dismiss();
+    setDetailsOpen(true);
     const s = get();
     s.patch({ splits: startSplit(s.amount, s.categoryId), categoryId: null });
   };
@@ -723,36 +795,22 @@ function TransactionForm({
     fromCurrency,
   );
   const showAmountChips =
-    mode === "new" && draft.amount === 0 && !draft.splits && payeeAmounts.length > 0;
+    mode === "new" &&
+    draft.amount === 0 &&
+    !draft.splits &&
+    payeeAmounts.length > 0;
   const pickAmount = (minor: number) => {
     haptic("selection");
     get().patch({ amount: minor });
-    if (get().focus === "amount") setEntry(createKeypadState(fromDigits, minor));
+    if (get().focus === "amount")
+      setEntry(createKeypadState(fromDigits, minor));
   };
   const selectedCategory = kindCategories.find(
     (c) => c.id === draft.categoryId,
   );
-  const showKeypad = keypadOpen && inputFocus === null;
+  const showKeypad = keypadOpen && !textEditing;
   const timeChanged = minuteOfDay(draft.occurredAt) !== initialMinute;
-  const readoutMin = crossCurrency ? 152 : 80;
-  // Keys take the free height (52-60): area minus readout, card, keypad padding/gaps and some breathing room.
-  // The readout zone is capped at 160 pt so tall phones get bigger keys instead of a floating amount.
-  const keyHeight =
-    areaHeight === 0
-      ? 56
-      : Math.min(
-          60,
-          Math.floor(
-            (areaHeight -
-              readoutMin -
-              cardHeight -
-              insets.bottom -
-              16 -
-              24 -
-              24) /
-              4,
-          ),
-        );
+  const keyHeight = 52;
   const staticDisplay = (minor: number, digits: number) =>
     deriveKeypad(createKeypadState(digits, minor)).display;
   const mainFocused = focus === "amount";
@@ -793,6 +851,51 @@ function TransactionForm({
     setKeypadOpen(true);
   };
   const cardBorder = { borderWidth: 1, borderColor: colors.border };
+  const detailSummary = [
+    draft.memo.trim() ? "Note" : null,
+    draft.tagIds.length
+      ? `${draft.tagIds.length} ${draft.tagIds.length === 1 ? "tag" : "tags"}`
+      : null,
+    draft.receipts.length
+      ? `${draft.receipts.length} ${draft.receipts.length === 1 ? "receipt" : "receipts"}`
+      : null,
+    linkedRule || draft.repeat ? "Repeats" : null,
+    draft.splits ? "Split" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const applyFavourite = (favourite: AddFavourite) => {
+    const account =
+      activeAccounts.find(
+        (a) =>
+          a.id === favourite.accountId && a.currency === favourite.currency,
+      ) ??
+      activeAccounts.find(
+        (a) => a.id === draft.accountId && a.currency === favourite.currency,
+      ) ??
+      activeAccounts.find((a) => a.currency === favourite.currency);
+    if (!account) return;
+    changeAccount(account.id);
+    get().patch({
+      kind: favourite.kind,
+      transferAccountId: null,
+      receives: null,
+      personId: null,
+      side: null,
+      noFunding: false,
+      splits: null,
+      title: favourite.title,
+      appliedTitleNorm: normalizeTitle(favourite.title),
+      amount: favourite.amount,
+      categoryId: categoriesAll.some(
+        (c) => c.id === favourite.categoryId && c.kind === favourite.kind,
+      )
+        ? favourite.categoryId
+        : null,
+    });
+    focusTarget("amount", minorDigits(favourite.currency));
+  };
 
   if (!booted) return null;
 
@@ -801,7 +904,7 @@ function TransactionForm({
       className="flex-1 bg-bg"
       style={{ paddingTop: Platform.OS === "ios" ? 8 : 0 }}
     >
-      <View className="h-12 flex-row items-center px-2">
+      <View className="min-h-12 flex-row items-center px-2">
         <Button
           variant="barSecondary"
           size="sm"
@@ -816,7 +919,7 @@ function TransactionForm({
           numberOfLines={1}
           className="mx-2 min-w-0 flex-1 text-center"
         >
-          {mode === "edit" ? "Edit" : "New"}
+          {mode === "edit" ? "Edit transaction" : "Add transaction"}
         </Text>
         {mode === "edit" ? (
           <Pressable
@@ -857,302 +960,333 @@ function TransactionForm({
         />
       </View>
 
-      <View
-        className="flex-1"
-        style={{ paddingBottom: inputFocus ? keyboardInset : 0 }}
-        onLayout={(event) => setAreaHeight(event.nativeEvent.layout.height)}
-      >
-        {/* No ScrollView: everything fits by design, and a capped, centred readout zone overflowed upward into the
-            kind selector on device. The readout zone takes the free height and centres the amount instead. */}
-        <View className="flex-1 pb-3">
-          <View
-            className="flex-1 justify-center py-2"
-            style={{ minHeight: inputFocus ? 56 : crossCurrency ? 152 : 96 }}
+      <View className="flex-1" style={{ paddingBottom: keyboardInset }}>
+        <View ref={scrollViewport} collapsable={false} className="flex-1">
+          <ScrollView
+            ref={scroller}
+            className="flex-1"
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={false}
+            showsVerticalScrollIndicator={false}
+            onLayout={(event) =>
+              setViewportHeight(event.nativeEvent.layout.height)
+            }
+            onContentSizeChange={revealInput}
+            onScroll={(event) => {
+              scrollY.current = event.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
           >
-            <View style={{ opacity: receivesFocused ? 0.45 : 1 }}>
-              <AmountReadout
-                symbol={symbol}
-                value={
-                  mainFocused
-                    ? view.display
-                    : staticDisplay(draft.amount, fromDigits)
-                }
-                expression={mainFocused ? view.expression : ""}
-                color={kindColor}
-                onPress={() => focusTarget("amount")}
-                accessibilityLabel={`Amount, ${formatMoneyForSpeech(draft.amount, fromCurrency, { sign: "none" })}`}
-              />
-            </View>
-            {showAmountChips ? (
-              <View className="mt-2 flex-row justify-center gap-2 px-6">
-                {payeeAmounts.map((minor) => (
-                  <FormChip
-                    key={minor}
-                    label={staticDisplay(minor, fromDigits)}
-                    icon="clock.arrow.circlepath"
-                    onPress={() => pickAmount(minor)}
-                    accessibilityLabel={`Use ${formatMoneyForSpeech(minor, fromCurrency, { sign: "none" })}`}
-                  />
-                ))}
-              </View>
-            ) : hint && !inputFocus ? (
-              <Text
-                variant="footnote"
-                tone={hint.after < 0 ? "warning" : "secondary"}
-                numeric
-                numberOfLines={1}
-                className="mt-1 px-6 text-center"
-                accessibilityLiveRegion="polite"
-              >
-                {hint.after < 0
-                  ? `${formatMoney(-hint.after, fromCurrency, { sign: "none", decimals: 0 })} over ${hint.name} after this`
-                  : `${formatMoney(hint.after, fromCurrency, { sign: "none", decimals: 0 })} left in ${hint.name} after this`}
-              </Text>
-            ) : mode === "new" &&
-              draft.kind === "expense" &&
-              spentToday > 0 &&
-              !inputFocus ? (
-              <Text
-                variant="footnote"
-                tone="secondary"
-                numeric
-                numberOfLines={1}
-                className="mt-1 px-6 text-center"
-              >
-                {`${formatMoney(spentToday, money.displayCurrency, { locale: money.locale, sign: "none", decimals: 0 })} spent today`}
-              </Text>
-            ) : null}
-            {crossCurrency ? (
-              <View style={{ opacity: receivesFocused ? 1 : 0.7 }}>
+            <View
+              className="justify-center py-2"
+              style={{
+                minHeight: crossCurrency ? 152 : textEditing ? 80 : 112,
+              }}
+            >
+              <View style={{ opacity: receivesFocused ? 0.45 : 1 }}>
                 <AmountReadout
-                  symbol={currencySymbol(toCurrency)}
+                  symbol={symbol}
                   value={
-                    receivesFocused
+                    mainFocused
                       ? view.display
-                      : staticDisplay(ctx.receivesAmount, toDigits)
+                      : staticDisplay(draft.amount, fromDigits)
                   }
-                  expression={
-                    receivesFocused && view.expression
-                      ? `Receives  ${view.expression}`
-                      : "Receives"
-                  }
+                  expression={mainFocused ? view.expression : ""}
                   color={kindColor}
-                  onPress={() => focusTarget("receives")}
-                  accessibilityLabel={`Receives, ${formatMoneyForSpeech(ctx.receivesAmount, toCurrency, { sign: "none" })}`}
+                  onPress={() => focusTarget("amount")}
+                  accessibilityLabel={`Amount, ${formatMoneyForSpeech(draft.amount, fromCurrency, { sign: "none" })}`}
                 />
               </View>
-            ) : null}
-          </View>
-
-          <View
-            className="mx-4 overflow-hidden rounded-2xl bg-surface"
-            style={cardBorder}
-            onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}
-          >
-            <Input
-              variant="inline"
-              value={draft.title}
-              onChangeText={(title) => get().patch({ title })}
-              placeholder="Title, like Swiggy or Rent"
-              accessibilityLabel="Title"
-              autoCapitalize="sentences"
-              returnKeyType="done"
-              onSubmitEditing={showDone}
-              onFocus={() => setInputFocus("title")}
-              onBlur={() =>
-                setInputFocus((cur) => (cur === "title" ? null : cur))
-              }
-              inputAccessoryViewID={ACCESSORY_ID}
-              className="h-12 px-4 py-0"
-            />
-            {showSuggestions ? (
-              <View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerClassName="items-center gap-2 px-4 pb-3"
-                >
-                  {suggestions.map((row) => (
+              {showAmountChips ? (
+                <View className="mt-2 flex-row justify-center gap-2 px-6">
+                  {payeeAmounts.map((minor) => (
                     <FormChip
-                      key={row.titleNorm}
-                      label={row.title}
-                      hint={
-                        row.lastAmount != null && row.lastCurrency
-                          ? moneyShort(
-                              row.lastAmount,
-                              row.lastCurrency,
-                              formatMoney,
-                              minorDigits(row.lastCurrency),
-                            )
-                          : undefined
-                      }
-                      onPress={() => applySuggestion(row)}
-                      accessibilityLabel={`Use ${row.title}`}
+                      key={minor}
+                      label={staticDisplay(minor, fromDigits)}
+                      icon="clock.arrow.circlepath"
+                      onPress={() => pickAmount(minor)}
+                      accessibilityLabel={`Use ${formatMoneyForSpeech(minor, fromCurrency, { sign: "none" })}`}
                     />
                   ))}
-                </ScrollView>
-              </View>
-            ) : null}
-            <Hairline />
-
-            <View>
-              {isTransfer ? (
-                <View className="h-14 flex-row items-center gap-2 px-4">
-                  <View className="min-w-0 shrink">
-                    <MenuChip
-                      label={accountOf(draft.accountId)?.name ?? "From"}
-                      icon="creditcard"
-                      title="From"
-                      options={accountOptions}
-                      selected={draft.accountId}
-                      onSelect={changeAccount}
-                      accessibilityLabel={`From account, ${accountOf(draft.accountId)?.name ?? "none"}`}
-                      shrink
-                    />
-                  </View>
-                  <AppIcon
-                    name="arrow.right"
-                    size={13}
-                    color={colors.textTertiary}
-                  />
-                  <View className="min-w-0 shrink">
-                    <MenuChip
-                      label={accountOf(draft.transferAccountId)?.name ?? "To"}
-                      icon="creditcard"
-                      title="To"
-                      options={toOptions}
-                      selected={draft.transferAccountId}
-                      onSelect={changeToAccount}
-                      accessibilityLabel={`To account, ${accountOf(draft.transferAccountId)?.name ?? "none"}`}
-                      shrink
-                    />
-                  </View>
                 </View>
-              ) : isLend ? (
-                <ShakeView trigger={personShake}>
-                  <View className="h-14 flex-row items-center gap-3 px-4">
-                    <SegmentedControl
-                      values={lendToggle(draft.kind as never).labels}
-                      selectedIndex={lendToggle(
-                        draft.kind as never,
-                      ).kinds.indexOf(draft.kind as never)}
-                      onChange={(i) => {
-                        const next = lendToggle(draft.kind as never).kinds[i];
-                        if (next) get().patch({ kind: next });
-                      }}
-                      accessibilityLabel="Lending direction"
-                      className="w-[168px]"
-                    />
-                    <View className="min-w-0 flex-1 items-end">
-                      <FormChip
-                        label={person?.name ?? "Person"}
-                        icon="person"
-                        selected={!!person}
-                        shrink
-                        onPress={() => router.push("/transaction/person")}
-                        accessibilityLabel={`Person, ${person?.name ?? "none"}`}
-                      />
-                    </View>
-                  </View>
-                </ShakeView>
-              ) : draft.splits ? (
-                <SplitList
-                  lines={draft.splits}
-                  total={draft.amount}
-                  categories={kindCategories}
-                  focusKey={focus.startsWith("line:") ? focus.slice(5) : null}
-                  liveDisplay={view.display}
-                  symbol={symbol}
-                  formatAmount={fmt}
-                  shakeTrigger={splitShake}
-                  onFocusLine={(key) => focusTarget(`line:${key}`)}
-                  onPickCategory={pickCategoryFor}
-                  onRemoveLine={removeLine}
-                  onAddLine={() => {
-                    const s = get();
-                    if (s.splits) s.patch({ splits: addSplitLine(s.splits) });
-                  }}
-                  onRemoveSplit={removeSplit}
-                />
-              ) : (
-                <CategoryRowView
-                  recents={rowCategories}
-                  selected={selectedCategory}
-                  shakeTrigger={catShake}
-                  onSelect={(id) => get().patch({ categoryId: id })}
-                  onAll={() => pickCategoryFor(null)}
-                />
-              )}
-            </View>
-            <Hairline />
-
-            <View className="h-14 flex-row items-center">
-              <View className="h-14 min-w-0 flex-1">
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  className="flex-1"
-                  contentContainerClassName="items-center gap-2 pl-4 pr-6"
+              ) : hint && !inputFocus ? (
+                <Text
+                  variant="footnote"
+                  tone={hint.after < 0 ? "warning" : "secondary"}
+                  numeric
+                  numberOfLines={1}
+                  className="mt-1 px-6 text-center"
+                  accessibilityLiveRegion="polite"
                 >
-                  {mode === "new" ? (
-                    <View>
+                  {hint.after < 0
+                    ? `${formatMoney(-hint.after, fromCurrency, { sign: "none", decimals: 0 })} over ${hint.name} after this`
+                    : `${formatMoney(hint.after, fromCurrency, { sign: "none", decimals: 0 })} left in ${hint.name} after this`}
+                </Text>
+              ) : mode === "new" &&
+                draft.kind === "expense" &&
+                spentToday > 0 &&
+                !inputFocus ? (
+                <Text
+                  variant="footnote"
+                  tone="secondary"
+                  numeric
+                  numberOfLines={1}
+                  className="mt-1 px-6 text-center"
+                >
+                  {`${formatMoney(spentToday, money.displayCurrency, { locale: money.locale, sign: "none", decimals: 0 })} spent today`}
+                </Text>
+              ) : null}
+              {crossCurrency ? (
+                <View style={{ opacity: receivesFocused ? 1 : 0.7 }}>
+                  <AmountReadout
+                    symbol={currencySymbol(toCurrency)}
+                    value={
+                      receivesFocused
+                        ? view.display
+                        : staticDisplay(ctx.receivesAmount, toDigits)
+                    }
+                    expression={
+                      receivesFocused && view.expression
+                        ? `Receives  ${view.expression}`
+                        : "Receives"
+                    }
+                    color={kindColor}
+                    onPress={() => focusTarget("receives")}
+                    accessibilityLabel={`Receives, ${formatMoneyForSpeech(ctx.receivesAmount, toCurrency, { sign: "none" })}`}
+                  />
+                </View>
+              ) : null}
+            </View>
+
+            {mode === "new" &&
+            !isTransfer &&
+            !isLend &&
+            !draft.splits &&
+            draft.amount === 0 &&
+            !draft.title.trim() &&
+            !textEditing ? (
+              <AddFavourites
+                kind={draft.kind === "income" ? "income" : "expense"}
+                onSelect={applyFavourite}
+              />
+            ) : null}
+
+            <View
+              className="mx-4 overflow-hidden rounded-2xl bg-surface"
+              style={cardBorder}
+            >
+              <Input
+                ref={titleInput}
+                variant="inline"
+                value={draft.title}
+                onChangeText={(title) => get().patch({ title })}
+                placeholder="Merchant or description"
+                accessibilityLabel="Title"
+                autoCapitalize="sentences"
+                returnKeyType="done"
+                onSubmitEditing={showDone}
+                onFocus={() => setInputFocus("title")}
+                onBlur={() =>
+                  setInputFocus((cur) => (cur === "title" ? null : cur))
+                }
+                inputAccessoryViewID={ACCESSORY_ID}
+                className="min-h-12 px-4 py-3"
+              />
+              {showSuggestions ? (
+                <View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerClassName="items-center gap-2 px-4 pb-3"
+                  >
+                    {suggestions.map((row) => (
                       <FormChip
-                        label="AI"
-                        icon="sparkles"
-                        onPress={fillWithAi}
-                        accessibilityLabel="Fill with AI from a photo, screenshot or a sentence"
+                        key={row.titleNorm}
+                        label={row.title}
+                        hint={
+                          row.lastAmount != null && row.lastCurrency
+                            ? moneyShort(
+                                row.lastAmount,
+                                row.lastCurrency,
+                                formatMoney,
+                                minorDigits(row.lastCurrency),
+                              )
+                            : undefined
+                        }
+                        onPress={() => applySuggestion(row)}
+                        accessibilityLabel={`Use ${row.title}`}
                       />
-                    </View>
-                  ) : null}
-                  {isTransfer ? null : (
-                    <View>
+                    ))}
+                  </ScrollView>
+                </View>
+              ) : null}
+              <Hairline />
+
+              <View>
+                {isTransfer ? (
+                  <View className="h-14 flex-row items-center gap-2 px-4">
+                    <View className="min-w-0 shrink">
                       <MenuChip
-                        label={accountOf(draft.accountId)?.name ?? "Account"}
+                        label={accountOf(draft.accountId)?.name ?? "From"}
                         icon="creditcard"
-                        title="Account"
+                        title="From"
                         options={accountOptions}
                         selected={draft.accountId}
                         onSelect={changeAccount}
-                        accessibilityLabel={`Account, ${accountOf(draft.accountId)?.name ?? "none"}`}
+                        accessibilityLabel={`From account, ${accountOf(draft.accountId)?.name ?? "none"}`}
+                        shrink
                       />
                     </View>
-                  )}
-                  {toppedUp && fundingMain ? (
-                    <View>
-                      <FormChip
-                        label={
-                          draft.noFunding
-                            ? "No top-up"
-                            : `From ${fundingMain.name}`
-                        }
-                        icon="swap"
-                        selected={!draft.noFunding}
-                        onPress={() =>
-                          get().patch({ noFunding: !draft.noFunding })
-                        }
-                        accessibilityLabel={
-                          draft.noFunding
-                            ? `No top-up from ${fundingMain.name}, tap to top up`
-                            : `Top up from ${fundingMain.name}, tap to skip`
-                        }
+                    <AppIcon
+                      name="arrow.right"
+                      size={13}
+                      color={colors.textTertiary}
+                    />
+                    <View className="min-w-0 shrink">
+                      <MenuChip
+                        label={accountOf(draft.transferAccountId)?.name ?? "To"}
+                        icon="creditcard"
+                        title="To"
+                        options={toOptions}
+                        selected={draft.transferAccountId}
+                        onSelect={changeToAccount}
+                        accessibilityLabel={`To account, ${accountOf(draft.transferAccountId)?.name ?? "none"}`}
+                        shrink
                       />
                     </View>
-                  ) : null}
-                  <View>
-                    <FormChip
-                      label={dateChipLabel(
-                        draft.occurredAt,
-                        todayKey,
-                        timeChanged,
-                      )}
-                      icon="calendar"
-                      onPress={() => router.push("/transaction/date")}
-                      accessibilityLabel={`Date, ${dateChipLabel(draft.occurredAt, todayKey, timeChanged)}`}
+                  </View>
+                ) : isLend ? (
+                  <ShakeView trigger={personShake}>
+                    <View className="h-14 flex-row items-center gap-3 px-4">
+                      <SegmentedControl
+                        values={lendToggle(draft.kind as never).labels}
+                        selectedIndex={lendToggle(
+                          draft.kind as never,
+                        ).kinds.indexOf(draft.kind as never)}
+                        onChange={(i) => {
+                          const next = lendToggle(draft.kind as never).kinds[i];
+                          if (next) get().patch({ kind: next });
+                        }}
+                        accessibilityLabel="Lending direction"
+                        className="w-[168px]"
+                      />
+                      <View className="min-w-0 flex-1 items-end">
+                        <FormChip
+                          label={person?.name ?? "Person"}
+                          icon="person"
+                          selected={!!person}
+                          shrink
+                          onPress={() => router.push("/transaction/person")}
+                          accessibilityLabel={`Person, ${person?.name ?? "none"}`}
+                        />
+                      </View>
+                    </View>
+                  </ShakeView>
+                ) : draft.splits ? (
+                  <SplitList
+                    lines={draft.splits}
+                    total={draft.amount}
+                    categories={kindCategories}
+                    focusKey={focus.startsWith("line:") ? focus.slice(5) : null}
+                    liveDisplay={view.display}
+                    symbol={symbol}
+                    formatAmount={fmt}
+                    shakeTrigger={splitShake}
+                    onFocusLine={(key) => focusTarget(`line:${key}`)}
+                    onPickCategory={pickCategoryFor}
+                    onRemoveLine={removeLine}
+                    onAddLine={() => {
+                      const s = get();
+                      if (s.splits) s.patch({ splits: addSplitLine(s.splits) });
+                    }}
+                    onRemoveSplit={removeSplit}
+                  />
+                ) : (
+                  <CategoryRowView
+                    recents={rowCategories}
+                    selected={selectedCategory}
+                    shakeTrigger={catShake}
+                    onSelect={(id) => get().patch({ categoryId: id })}
+                    onAll={() => pickCategoryFor(null)}
+                  />
+                )}
+              </View>
+              <Hairline />
+
+              <View className="flex-row flex-wrap items-center gap-3 px-4 py-3">
+                {isTransfer ? null : (
+                  <View className="max-w-full shrink">
+                    <MenuChip
+                      label={accountOf(draft.accountId)?.name ?? "Account"}
+                      icon="creditcard"
+                      title="Account"
+                      options={accountOptions}
+                      selected={draft.accountId}
+                      onSelect={changeAccount}
+                      accessibilityLabel={`Account, ${accountOf(draft.accountId)?.name ?? "none"}`}
+                      shrink
                     />
                   </View>
-                  <View>
+                )}
+                <FormChip
+                  label={dateChipLabel(draft.occurredAt, todayKey, timeChanged)}
+                  icon="calendar"
+                  onPress={() => router.push("/transaction/date")}
+                  accessibilityLabel={`Date, ${dateChipLabel(draft.occurredAt, todayKey, timeChanged)}`}
+                />
+                {toppedUp && fundingMain ? (
+                  <FormChip
+                    label={
+                      draft.noFunding ? "No top-up" : `From ${fundingMain.name}`
+                    }
+                    icon="swap"
+                    selected={!draft.noFunding}
+                    onPress={() => get().patch({ noFunding: !draft.noFunding })}
+                    accessibilityLabel={
+                      draft.noFunding
+                        ? `No top-up from ${fundingMain.name}, tap to top up`
+                        : `Top up from ${fundingMain.name}, tap to skip`
+                    }
+                  />
+                ) : null}
+              </View>
+              <Hairline />
+              <Pressable
+                role="button"
+                accessibilityLabel={
+                  detailsOpen ? "Hide details" : "Add details"
+                }
+                accessibilityState={{ expanded: detailsOpen }}
+                onPress={() => {
+                  if (detailsOpen && inputFocus === "memo") Keyboard.dismiss();
+                  setDetailsOpen((open) => !open);
+                }}
+                className="min-h-12 flex-row items-center gap-3 px-4 py-3"
+              >
+                <View className="min-w-0 flex-1 gap-1">
+                  <Text variant="callout">
+                    {detailsOpen ? "Details" : "Add details"}
+                  </Text>
+                  {!detailsOpen && detailSummary ? (
+                    <Text variant="footnote" tone="secondary">
+                      {detailSummary}
+                    </Text>
+                  ) : null}
+                </View>
+                <AppIcon
+                  name={detailsOpen ? "chevron.up" : "chevron.down"}
+                  size={12}
+                  color={colors.textTertiary}
+                />
+              </Pressable>
+
+              {detailsOpen ? (
+                <>
+                  <Hairline />
+                  <View className="flex-row flex-wrap items-center gap-3 px-4 py-3">
                     <MenuChip
                       label="Receipt"
                       icon="camera"
@@ -1163,142 +1297,143 @@ function TransactionForm({
                       highlight={draft.receipts.length > 0}
                       accessibilityLabel={`Receipt, ${draft.receipts.length === 0 ? "none" : `${draft.receipts.length} attached`}`}
                     />
+                    {isLend ? null : linkedRule ? (
+                      <FormChip
+                        label={repeatLabel(linkedRule)}
+                        icon="repeat"
+                        selected
+                        onPress={() =>
+                          router.push(`/recurring/${linkedRule.id}` as Href)
+                        }
+                        accessibilityLabel={`Repeats, ${repeatLabel(linkedRule)}`}
+                      />
+                    ) : (
+                      <MenuChip
+                        label={repeatLabel(draft.repeat)}
+                        icon="repeat"
+                        title="Repeat"
+                        options={REPEAT_OPTIONS}
+                        selected={repeatSelected}
+                        onSelect={onRepeat}
+                        highlight={draft.repeat !== null}
+                        accessibilityLabel={`Repeat, ${repeatLabel(draft.repeat)}`}
+                      />
+                    )}
+                    {isTransfer || isLend || draft.splits ? null : (
+                      <FormChip
+                        label="Split"
+                        icon="square.split.2x1"
+                        onPress={startSplitting}
+                        accessibilityLabel="Split"
+                      />
+                    )}
+                    {mode === "new" ? (
+                      <FormChip
+                        label="Fill with AI"
+                        icon="sparkles"
+                        onPress={fillWithAi}
+                        accessibilityLabel="Fill with AI from a photo, screenshot or a sentence"
+                      />
+                    ) : null}
                   </View>
                   {isLend ? null : (
-                    <View>
-                      {linkedRule ? (
+                    <>
+                      <Hairline />
+                      <View
+                        className="flex-row flex-wrap items-center gap-3 px-4 py-3"
+                        accessibilityLabel="Tags"
+                      >
+                        {allTags.map((tag) => {
+                          const on = draft.tagIds.includes(tag.id);
+                          return (
+                            <FormChip
+                              key={tag.id}
+                              label={`#${tag.name}`}
+                              selected={on}
+                              onPress={() =>
+                                get().patch({
+                                  tagIds: on
+                                    ? draft.tagIds.filter((id) => id !== tag.id)
+                                    : [...draft.tagIds, tag.id],
+                                })
+                              }
+                              accessibilityLabel={`Tag ${tag.name}, ${on ? "on" : "off"}`}
+                            />
+                          );
+                        })}
                         <FormChip
-                          label={repeatLabel(linkedRule)}
-                          icon="repeat"
-                          selected
-                          onPress={() =>
-                            router.push(`/recurring/${linkedRule.id}` as Href)
+                          label={
+                            allTags.length === 0 ? "Add tags" : "Edit tags"
                           }
-                          accessibilityLabel={`Repeats, ${repeatLabel(linkedRule)}`}
+                          icon={allTags.length === 0 ? "tag" : "plus"}
+                          onPress={() => router.push("/transaction/tags")}
+                          accessibilityLabel="Create or manage tags"
                         />
-                      ) : (
-                        <MenuChip
-                          label={repeatLabel(draft.repeat)}
-                          icon="repeat"
-                          title="Repeat"
-                          options={REPEAT_OPTIONS}
-                          selected={repeatSelected}
-                          onSelect={onRepeat}
-                          highlight={draft.repeat !== null}
-                          accessibilityLabel={`Repeat, ${repeatLabel(draft.repeat)}`}
-                        />
-                      )}
-                    </View>
+                      </View>
+                    </>
                   )}
-                </ScrollView>
-                <EdgeFade color={colors.surface} />
-              </View>
-              {isTransfer || isLend || draft.splits ? null : (
-                <Button
-                  variant="plainText"
-                  size="sm"
-                  onPress={startSplitting}
-                  accessibilityLabel="Split"
-                  className="mr-2 px-2"
-                >
-                  <Text variant="callout" tone="accent">
-                    Split
-                  </Text>
-                </Button>
-              )}
-            </View>
-            <Hairline />
-
-            {isLend ? null : (
-              <>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerClassName="h-12 items-center gap-2 pl-4 pr-6"
-                  accessibilityLabel="Tags"
-                >
-                  {allTags.map((t) => {
-                    const on = draft.tagIds.includes(t.id);
-                    return (
-                      <FormChip
-                        key={t.id}
-                        label={`#${t.name}`}
-                        selected={on}
-                        onPress={() =>
-                          get().patch({
-                            tagIds: on ? draft.tagIds.filter((id) => id !== t.id) : [...draft.tagIds, t.id],
-                          })
-                        }
-                        accessibilityLabel={`Tag ${t.name}, ${on ? "on" : "off"}`}
-                      />
-                    );
-                  })}
-                  <FormChip
-                    label={allTags.length === 0 ? "Add tags" : "Edit"}
-                    icon={allTags.length === 0 ? "tag" : "plus"}
-                    onPress={() => router.push("/transaction/tags")}
-                    accessibilityLabel="Create or manage tags"
+                  <Hairline />
+                  <Input
+                    ref={memoInput}
+                    variant="inline"
+                    value={draft.memo}
+                    onChangeText={(memo) => get().patch({ memo })}
+                    placeholder="Note (optional)"
+                    accessibilityLabel="Note"
+                    multiline
+                    numberOfLines={1}
+                    autoCapitalize="sentences"
+                    onFocus={() => setInputFocus("memo")}
+                    onBlur={() =>
+                      setInputFocus((cur) => (cur === "memo" ? null : cur))
+                    }
+                    onContentSizeChange={revealInput}
+                    inputAccessoryViewID={ACCESSORY_ID}
+                    className="max-h-[120px] min-h-12 px-4 py-3"
                   />
-                </ScrollView>
-                <Hairline />
-              </>
-            )}
-
-            <Input
-              variant="inline"
-              value={draft.memo}
-              onChangeText={(memo) => get().patch({ memo })}
-              placeholder="Note (optional)"
-              accessibilityLabel="Note"
-              multiline
-              numberOfLines={1}
-              autoCapitalize="sentences"
-              onFocus={() => setInputFocus("memo")}
-              onBlur={() =>
-                setInputFocus((cur) => (cur === "memo" ? null : cur))
-              }
-              inputAccessoryViewID={ACCESSORY_ID}
-              className="max-h-[84px] min-h-12 px-4 py-3"
-            />
-            {inputFocus === "memo" && memoSuggestions.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerClassName="items-center gap-2 px-4 pb-3"
-              >
-                {memoSuggestions.map((memo) => (
-                  <FormChip
-                    key={memo}
-                    label={memo}
-                    onPress={() => get().patch({ memo })}
-                    accessibilityLabel={`Use memo ${memo}`}
-                  />
-                ))}
-              </ScrollView>
-            ) : null}
-            {draft.receipts.length > 0 ? (
-              <>
-                <Hairline />
-                <View className="gap-3 px-4 py-3">
-                  {draft.receipts.length > 0 ? (
-                    <View className="flex-row flex-wrap gap-3 pt-1.5">
-                      {draft.receipts.map((r) => (
-                        <ReceiptThumb
-                          key={r.key}
-                          uri={r.uri}
-                          size={48}
-                          onPress={() => openReceipt(r.uri, r.width, r.height)}
-                          onRemove={() => removeReceipt(r.key)}
+                  {inputFocus === "memo" && memoSuggestions.length > 0 ? (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      keyboardShouldPersistTaps="handled"
+                      contentContainerClassName="items-center gap-2 px-4 pb-3"
+                    >
+                      {memoSuggestions.map((memo) => (
+                        <FormChip
+                          key={memo}
+                          label={memo}
+                          onPress={() => get().patch({ memo })}
+                          accessibilityLabel={`Use memo ${memo}`}
                         />
                       ))}
-                    </View>
+                    </ScrollView>
                   ) : null}
-                </View>
-              </>
-            ) : null}
-          </View>
+                  {draft.receipts.length > 0 ? (
+                    <>
+                      <Hairline />
+                      <View className="flex-row flex-wrap gap-3 px-4 py-3">
+                        {draft.receipts.map((receipt) => (
+                          <ReceiptThumb
+                            key={receipt.key}
+                            uri={receipt.uri}
+                            size={48}
+                            onPress={() =>
+                              openReceipt(
+                                receipt.uri,
+                                receipt.width,
+                                receipt.height,
+                              )
+                            }
+                            onRemove={() => removeReceipt(receipt.key)}
+                          />
+                        ))}
+                      </View>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+          </ScrollView>
         </View>
 
         {showKeypad ? (

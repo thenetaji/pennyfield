@@ -33,12 +33,12 @@ function nativeApi(): NotificationsApi | null {
   if (cached !== undefined) return cached;
   try {
     // Required lazily so web builds and tests never touch the native module.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Platform } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require("react-native") as typeof import("react-native");
     if (Platform.OS === "web") return (cached = null);
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const N =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require("expo-notifications") as typeof import("expo-notifications");
     N.setNotificationHandler({
       handleNotification: async () => ({
@@ -67,10 +67,17 @@ function nativeApi(): NotificationsApi | null {
                   hour: n.trigger.hour,
                   minute: n.trigger.minute,
                 }
-              : {
-                  type: N.SchedulableTriggerInputTypes.DATE,
-                  date: n.trigger.at,
-                },
+              : n.trigger.type === "monthly"
+                ? {
+                    type: N.SchedulableTriggerInputTypes.MONTHLY,
+                    day: n.trigger.day,
+                    hour: n.trigger.hour,
+                    minute: n.trigger.minute,
+                  }
+                : {
+                    type: N.SchedulableTriggerInputTypes.DATE,
+                    date: n.trigger.at,
+                  },
         });
       },
     };
@@ -133,6 +140,7 @@ export async function rescheduleAll(
       bills: settings.reminder_bills,
       budgets: settings.reminder_budgets,
       investments: settings.reminder_investments,
+      balanceCheck: settings.reminder_balance_check,
     },
     rules: listRules(db),
     investments: listAllInvestments(db),

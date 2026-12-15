@@ -6,6 +6,8 @@ import { showToast } from "@pennyfield/ui";
 import { useActions } from "@/data/actions";
 import { recentCategories } from "@/data/hooks/useRecentCategories";
 import { listAccounts } from "@/db/repos/accounts";
+import { getSetting } from "@/db/repos/settings";
+import { favouriteKey } from "./favourite-model";
 import { getTransaction } from "@/db/repos/transactionQueries";
 import type { TransactionListItem } from "@/db/repos/transactions";
 import { useDb } from "@/db/context";
@@ -59,6 +61,13 @@ function choose(title: string | undefined, choices: readonly Choice[]) {
       },
       (index) => choices[index]?.run(),
     );
+    return;
+  }
+  if (choices.length > 2) {
+    Alert.alert(title ?? "Transaction", undefined, [
+      ...choices.slice(0, 2).map((choice) => ({ text: choice.label, onPress: choice.run, style: choice.destructive ? "destructive" as const : undefined })),
+      { text: "More…", onPress: () => choose(title, choices.slice(2)) },
+    ], { cancelable: true });
     return;
   }
   Alert.alert(title ?? "Transaction", undefined, [
@@ -213,6 +222,23 @@ export function useTransactionActions(): TransactionActions {
           label: `All from ${item.title.trim()}`,
           run: () => openMerchant(item),
         });
+      if ((item.kind === "expense" || item.kind === "income") && !item.isSplit && item.title.trim()) {
+        const favourite = {
+          title: item.title.trim(), amount: item.amount, currency: item.currency,
+          kind: item.kind, categoryId: item.categoryId, accountId: item.accountId,
+        };
+        const pinned = getSetting(db, "add_favourites");
+        const key = favouriteKey(favourite);
+        const exists = pinned.some((entry) => favouriteKey(entry) === key);
+        choices.push({
+          label: exists ? "Remove favourite" : "Add to favourites",
+          run: () => {
+            actions.settings.set("add_favourites", exists ? pinned.filter((entry) => favouriteKey(entry) !== key) : [...pinned, favourite]);
+            if (!exists) actions.settings.set("add_favourites_hidden", getSetting(db, "add_favourites_hidden").filter((hidden) => hidden !== key));
+            showToast({ message: exists ? "Favourite removed" : "Added to favourites" });
+          },
+        });
+      }
       choices.push(
         { label: "Duplicate", run: () => duplicate(id) },
         { label: "Delete", run: () => remove(id), destructive: true },

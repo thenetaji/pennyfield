@@ -111,6 +111,7 @@ import {
   categoryKeyOf,
   categoryTrends,
   comparePeriods,
+  totalsByCategory,
   trendsRange,
 } from "./trends-model";
 
@@ -303,7 +304,7 @@ export default function InsightsScreen() {
       spans.push(y);
       y = periodFor("year", addMonths(y.from, 12), periodSettings);
     }
-    return monthlyTotals(lines.lines, spans, lines.ctx).map((t, i) => {
+    const rows = monthlyTotals(lines.lines, spans, lines.ctx).map((t, i) => {
       const span = spans[i]!;
       return {
         key: t.key,
@@ -313,6 +314,22 @@ export default function InsightsScreen() {
         months: monthsCovered(span.from > allFrom ? span.from : allFrom, span.to < today ? span.to : today),
         current: span.to >= today,
       };
+    });
+    const perCategory = spans.map((span) => totalsByCategory(lines.lines, "expense", span, lines.ctx));
+    return rows.map((row, i): YearRow => {
+      const before = rows[i - 1];
+      if (!before) return row;
+      const now = perCategory[i]!;
+      const was = perCategory[i - 1]!;
+      const movers = [...now.entries()]
+        .map(([id, total]) => ({
+          name: lines.categories.get(id)?.name ?? "Uncategorised",
+          change: Math.round(total / Math.max(1, row.months) - (was.get(id) ?? 0) / Math.max(1, before.months)),
+        }))
+        .filter((m) => m.change > 0)
+        .sort((a, b) => b.change - a.change)
+        .slice(0, 3);
+      return { ...row, movers, previousLabel: before.label };
     });
   }, [view.all, allFrom, today, periodSettings, lines]);
   const context = React.useMemo<InsightsContext>(

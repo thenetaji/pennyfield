@@ -19,6 +19,7 @@ export function RemindersScreen() {
   const [bills, setBills] = useSetting("reminder_bills");
   const [budgets, setBudgets] = useSetting("reminder_budgets");
   const [investments, setInvestments] = useSetting("reminder_investments");
+  const [balanceCheck, setBalanceCheck] = useSetting("reminder_balance_check");
   const [permission, setPermission] =
     React.useState<Permission>("undetermined");
 
@@ -47,7 +48,7 @@ export function RemindersScreen() {
   };
 
   const denied =
-    permission === "denied" && (daily || bills || budgets || investments);
+    permission === "denied" && (daily || bills || budgets || investments || balanceCheck);
 
   return (
     <ScrollView
@@ -110,6 +111,13 @@ export function RemindersScreen() {
             icon={{ name: "investments", color: "teal" }}
             switchValue={investments}
             onSwitchChange={toggle(setInvestments)}
+          />
+          <ListRow
+            label="Monthly balance check"
+            subtitle="1st of each month"
+            icon={{ name: "accounts", color: "green" }}
+            switchValue={balanceCheck}
+            onSwitchChange={toggle(setBalanceCheck)}
           />
         </ListGroup>
       </Stagger>

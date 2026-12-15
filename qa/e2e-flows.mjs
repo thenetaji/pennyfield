@@ -142,11 +142,13 @@ export const addFab = (page) =>
 /** Real onboarding through the UI with the given currency (default account "Cash"). */
 export async function onboard(page, base, code) {
   await open(page, base, "/");
-  await expectText(page, "Set up");
+  await expectText(page, "Choose your currency");
   await tapText(page, "Currency");
   await page.locator('[aria-label="Search currencies"]').fill(code);
   await page.locator(`[aria-label^="${code}"]`).first().tap();
-  await tap(page, "Start");
+  await tap(page, "Continue");
+  await expectText(page, "Record a transaction");
+  await tap(page, "Skip");
   await expectText(page, "No transactions yet");
 }
 
@@ -174,6 +176,11 @@ export async function typeTitle(page, title, { done = true } = {}) {
   const input = page.locator('[aria-label="Title"]');
   await input.fill(title);
   if (done) await input.press("Enter");
+}
+
+export async function ensureDetails(page) {
+  const addDetails = page.locator('[aria-label="Add details"]:visible').first();
+  if ((await addDetails.count()) > 0) await addDetails.tap();
 }
 
 export async function pickCategory(page, name) {
@@ -280,13 +287,25 @@ export const flows = [
     name: "Onboarding",
     async run({ page, base }) {
       await open(page, base, "/");
-      await expectText(page, "Set up");
+      await expectText(page, "Choose your currency");
       await tapText(page, "Currency");
       await page.locator('[aria-label="Search currencies"]').fill("EUR");
       await page.locator('[aria-label^="EUR"]').first().tap();
-      await expectText(page, "€ EUR");
-      await tap(page, "Start");
+      await expectText(page, "Euro");
+      assert.ok(!(await body(page)).includes("Opening balance"));
+      assert.equal(await page.locator('[aria-label="Account name"]').count(), 0);
+      await tap(page, "Continue");
+      await expectText(page, "Record a transaction");
+      await expectText(page, "€5.00");
+      await tap(page, "Next");
+      await expectText(page, "2 of 3");
+      await tap(page, "Next");
+      await expectText(page, "3 of 3");
+      await tap(page, "Add your first transaction");
+      await page.locator('[aria-label="Transaction type"]').waitFor();
+      await tap(page, "Cancel");
       await expectText(page, "No transactions yet");
+      assert.ok(!(await body(page)).includes("Record a transaction"));
       // The chosen currency carries through: Accounts totals zero euros.
       await goClient(page, "/accounts");
       await expectLabel(page, "Total, ", { exact: false });
@@ -449,6 +468,7 @@ export const flows = [
       await page.locator('[aria-label="Transaction type"]').waitFor();
       await keys(page, "1000");
       await typeTitle(page, "Market");
+      await ensureDetails(page);
       await page.locator('[aria-label="Split"]').tap();
       await page.locator('[aria-label^="Line 2 amount"]').waitFor();
       await page.locator('[aria-label="Choose category for line 1"]').tap();
@@ -797,6 +817,7 @@ export const flows = [
         title: "Gym",
         category: "Health",
       });
+      await ensureDetails(page);
       await page.locator('[aria-label^="Repeat, "]').tap();
       await tapText(page, "Monthly");
       await expectLabel(page, "Repeat, Monthly");
@@ -829,11 +850,13 @@ export const flows = [
     name: "Account and rate",
     async run({ page, base }) {
       await open(page, base, "/");
-      await expectText(page, "Set up");
+      await expectText(page, "Choose your currency");
       await tapText(page, "Currency");
       await page.locator('[aria-label="Search currencies"]').fill("EUR");
       await page.locator('[aria-label^="EUR"]').first().tap();
-      await tap(page, "Start");
+      await tap(page, "Continue");
+      await expectText(page, "Record a transaction");
+      await tap(page, "Skip");
       await expectText(page, "No transactions yet");
       // Log a €10 expense so the accounts total moves below zero.
       await addExpense(page, {
@@ -1115,14 +1138,16 @@ export const flows = [
         void d.accept();
       });
       await tapText(page, "Erase all data");
-      await expectText(page, "Set up");
+      await expectText(page, "Choose your currency");
       assert.equal(
         dialogs.length,
         2,
         `expected two confirmations, got ${dialogs.length}`,
       );
       // Everything is gone: finishing onboarding leaves an empty ledger.
-      await tap(page, "Start");
+      await tap(page, "Continue");
+      await expectText(page, "Record a transaction");
+      await tap(page, "Skip");
       await expectText(page, "No transactions yet");
       assert.ok(
         !(await body(page)).includes("Swiggy"),
@@ -1220,6 +1245,7 @@ export const flows = [
         title: "Paper",
         category: "Bills",
       });
+      await ensureDetails(page);
       await page.locator('[aria-label^="Repeat, "]').tap();
       await tapText(page, "Daily");
       await save(page);

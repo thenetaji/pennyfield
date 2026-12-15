@@ -1,7 +1,7 @@
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 
-import { useKeyboardInset } from "./use-keyboard-inset";
+import { useKeyboardState } from "./use-keyboard-inset";
 
 type EntryLayoutProps = {
   /** Scrolling content: the readout first, then the grouped fields. */
@@ -12,7 +12,7 @@ type EntryLayoutProps = {
 
 /** Sheet body: scrolling fields over an optional pinned keypad, the same shape as the add sheet. */
 function EntryLayout({ children, keypad }: EntryLayoutProps) {
-  const keyboardInset = useKeyboardInset();
+  const { inset: keyboardInset, visible: keyboardVisible } = useKeyboardState();
   return (
     <View className="flex-1 overflow-hidden bg-bg">
       <View className="flex-1" style={{ paddingBottom: keyboardInset }}>
@@ -25,7 +25,7 @@ function EntryLayout({ children, keypad }: EntryLayoutProps) {
         >
           {children}
         </ScrollView>
-        {keypad}
+        {keyboardVisible ? null : keypad}
       </View>
     </View>
   );

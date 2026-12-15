@@ -38,7 +38,7 @@ A local-first expense and income tracker for daily manual entry. Dime's calm, na
 - CSV export (date range, account) and CSV import with Dime and Cashew presets.
 - Face ID / passcode lock, privacy blur in the app switcher.
 - Light and dark mode, system default.
-- Onboarding: one screen (currency + first account).
+- Onboarding: confirm currency, then a short optional guide. Creates a zero-balance Cash account.
 
 **Later**
 
@@ -125,7 +125,7 @@ Conventions used below: "row" = a 52 pt list row (anatomy in §5); "chip" = a 32
 
 Purpose: get a currency and an account in under 10 seconds.
 
-Top to bottom: large title "Set up", currency row (prefilled from `expo-localization` region: INR for IN, EUR for EU regions, USD otherwise; tapping opens a searchable list of ISO codes with symbol and name), account name field (prefilled "Cash"), opening balance field (uses the custom keypad, default 0), primary button "Start". Creates account + settings, seeds categories, sets `onboarding_done`. No carousel, no explanation. If `onboarding_done` is already true the route is unreachable.
+Top to bottom: title "Choose your currency", currency row preselected from `expo-localization` (tapping opens the searchable currency picker), and a "Continue" button. The user confirms the currency before the app creates a default Cash account with opening balance 0. Account name and opening balance are managed later in Accounts. Sets `display_currency`, `default_account_id`, `tax_rules` to "general" (currency does not imply tax country), and `onboarding_done`. If `onboarding_done` is already true the route is unreachable. Home opens a three-page guide once: recording transactions, accounts and categories, and transfers. Examples use the selected currency and existing category names. "Skip" closes the guide; "Add your first transaction" finishes it and opens Add. Both set `guide_seen`. Settings can reopen the guide with two additional pages about business and investments; the final button is "Done".
 
 ### 3.2 Home (`/(tabs)/index`)
 
@@ -578,7 +578,7 @@ Key strings:
 | Settings | Settings · Display currency · Exchange rates · Week starts on · Month starts on · Default account · Theme · System · Light · Dark · Haptics · Show decimals · Face ID · Require after · Immediately · 1 min · 5 min · Categories · Export · Import · Erase all data · About · Version |
 | Export/Import | This month · This year · All · Custom · Export CSV · Dime CSV · Cashew CSV · 312 transactions, 14 categories (3 new), 2 accounts · Import · Imported |
 | Lock | Unlock |
-| Onboarding | Set up · Currency · Account · Opening balance · Start |
+| Onboarding | Choose your currency · Currency · Continue · Skip · Next · Add your first transaction |
 
 ## 6. Charts (Skia)
 

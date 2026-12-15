@@ -62,6 +62,10 @@ describe("settings", () => {
         "tax_year_start_month",
         "cash_need_date",
         "reminder_investments",
+        "reminder_balance_check",
+        "balance_checked_at",
+        "add_favourites",
+        "add_favourites_hidden",
         "investments_account_id",
         "funding_main_account_id",
         "funded_accounts",
@@ -91,6 +95,15 @@ describe("settings", () => {
       recent_searches: ["swiggy", "340"],
       default_account_id: "abc",
     });
+  });
+
+  it("drops malformed favourite records from restored settings", () => {
+    const db = createTestDb({ seed: false });
+    const valid = { title: "Coffee", amount: 350, currency: "USD", kind: "expense", categoryId: null, accountId: "cash" };
+    db.insert(settings).values({ key: "add_favourites", value: JSON.stringify([null, "bad", { ...valid, amount: -1 }, { ...valid, kind: "transfer" }, valid]) }).run();
+    expect(getSetting(db, "add_favourites")).toEqual([valid]);
+    db.insert(settings).values({ key: "add_favourites_hidden", value: JSON.stringify([null, 4, "coffee"]) }).run();
+    expect(getSetting(db, "add_favourites_hidden")).toEqual(["coffee"]);
   });
 
   it("survives corrupt stored JSON", () => {

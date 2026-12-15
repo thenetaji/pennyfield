@@ -1,18 +1,76 @@
 import * as React from "react";
-import { Keyboard, Platform } from "react-native";
+import {
+  Dimensions,
+  Keyboard,
+  Platform,
+  type KeyboardEvent,
+} from "react-native";
 
-/** iOS keyboard height (accessory bar included). KeyboardAvoidingView mis-measures inside form sheets, so sheets pad by this. */
-export function useKeyboardInset(): number {
-  const [inset, setInset] = React.useState(0);
+/** Android may already shrink the app window above the keyboard. */
+function remainingKeyboardInset(
+  height: number,
+  fullHeight: number,
+  windowHeight: number,
+): number {
+  return Math.max(0, height - Math.max(0, fullHeight - windowHeight));
+}
+
+export function useKeyboardState(): { inset: number; visible: boolean } {
+  const [keyboard, setKeyboard] = React.useState(() => ({
+    height: Keyboard.metrics()?.height ?? 0,
+    visible: Keyboard.isVisible(),
+  }));
+  const [windowSize, setWindowSize] = React.useState(() => {
+    const height = Dimensions.get("window").height;
+    return { full: height, current: height };
+  });
+
   React.useEffect(() => {
-    if (Platform.OS !== "ios") return;
+    if (Platform.OS === "web") return;
+    const show = (event: KeyboardEvent) => {
+      setKeyboard({
+        height: Math.max(0, event.endCoordinates.height),
+        visible: true,
+      });
+    };
+    const hide = () => setKeyboard({ height: 0, visible: false });
     const subs = [
-      Keyboard.addListener("keyboardWillChangeFrame", (e) =>
-        setInset(Math.max(0, e.endCoordinates.height)),
+      Keyboard.addListener(
+        Platform.OS === "ios" ? "keyboardWillChangeFrame" : "keyboardDidShow",
+        show,
       ),
-      Keyboard.addListener("keyboardWillHide", () => setInset(0)),
+      Keyboard.addListener("keyboardDidHide", hide),
+      ...(Platform.OS === "ios"
+        ? [
+            Keyboard.addListener("keyboardWillHide", () =>
+              setKeyboard((current) => ({ ...current, height: 0 })),
+            ),
+          ]
+        : []),
+      Dimensions.addEventListener("change", ({ window }) => {
+        setWindowSize((current) => ({
+          full: Math.max(current.full, window.height),
+          current: window.height,
+        }));
+      }),
     ];
-    return () => subs.forEach((s) => s.remove());
+    return () => subs.forEach((sub) => sub.remove());
   }, []);
-  return inset;
+
+  return {
+    // iOS form sheets need explicit padding; KeyboardAvoidingView measures them incorrectly.
+    inset:
+      Platform.OS === "android"
+        ? remainingKeyboardInset(
+            keyboard.height,
+            windowSize.full,
+            windowSize.current,
+          )
+        : keyboard.height,
+    visible: keyboard.visible,
+  };
+}
+
+export function useKeyboardInset(): number {
+  return useKeyboardState().inset;
 }

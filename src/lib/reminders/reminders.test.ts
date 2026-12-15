@@ -10,6 +10,7 @@ import {
   budgetAlertKey,
   parseTime,
   planBillReminders,
+  planBalanceCheck,
   planBudgetAlerts,
   planDailyReminder,
   planInvestmentReminders,
@@ -462,5 +463,16 @@ describe("planInvestmentReminders", () => {
         { india: true },
       ),
     ).toEqual([]);
+  });
+});
+
+describe("monthly balance check", () => {
+  it("recurs on the first at 09:00 without needing another app launch", () => {
+    expect(planBalanceCheck().trigger).toEqual({ type: "monthly", day: 1, hour: 9, minute: 0 });
+  });
+  it("adds the reminder only when enabled", () => {
+    const input = { settings: { dailyEnabled: false, dailyTime: "21:00", bills: false, budgets: false, investments: false, balanceCheck: false }, rules: [], budgets: [], fired: [], now: NOW };
+    expect(planReminders(input).notifications).toEqual([]);
+    expect(planReminders({ ...input, settings: { ...input.settings, balanceCheck: true } }).notifications).toMatchObject([{ kind: "balance_check", title: "Check your balances" }]);
   });
 });

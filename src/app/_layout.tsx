@@ -266,6 +266,7 @@ function Navigator() {
         <Stack.Screen name="recurring/index" options={push("Recurring")} />
         <Stack.Screen name="recurring/[id]" options={formSheet("Edit rule")} />
         <Stack.Screen name="accounts/index" options={push("Accounts")} />
+        <Stack.Screen name="accounts/check" options={push("Check balances")} />
         <Stack.Screen name="accounts/new" options={formSheet("New account")} />
         <Stack.Screen name="accounts/[id]/index" options={push("Account")} />
         <Stack.Screen

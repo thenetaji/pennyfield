@@ -4,12 +4,13 @@ import { occurrencesBetween, type Frequency } from "@/lib/recurring";
 
 export type ReminderTrigger =
   | { type: "daily"; hour: number; minute: number }
+  | { type: "monthly"; day: number; hour: number; minute: number }
   | { type: "date"; at: number };
 
 export interface PlannedNotification {
   /** Stable identifier: scheduling the same id twice replaces, never duplicates. */
   id: string;
-  kind: "daily" | "bill" | "budget" | "price" | "investment";
+  kind: "daily" | "bill" | "budget" | "price" | "investment" | "balance_check";
   title: string;
   body: string;
   trigger: ReminderTrigger;
@@ -22,6 +23,7 @@ export interface ReminderSettings {
   bills: boolean;
   budgets: boolean;
   investments: boolean;
+  balanceCheck?: boolean;
 }
 
 /** iOS keeps at most 64 pending local notifications; stay below it. */
@@ -49,6 +51,17 @@ export function planDailyReminder(
     title: "Log today",
     body: "Add what you spent today.",
     trigger: { type: "daily", hour, minute },
+  };
+}
+
+/** Recurs even if the app is not opened between monthly checks. */
+export function planBalanceCheck(): PlannedNotification {
+  return {
+    id: "balance_check",
+    kind: "balance_check",
+    title: "Check your balances",
+    body: "Compare your account balances with your bank.",
+    trigger: { type: "monthly", day: 1, hour: BILL_REMINDER_HOUR, minute: 0 },
   };
 }
 
@@ -322,6 +335,7 @@ export function planReminders(input: PlanInput): ReminderPlan {
     : [];
   const head = [
     ...(daily ? [daily] : []),
+    ...(input.settings.balanceCheck ? [planBalanceCheck()] : []),
     ...budget.notifications,
     ...investments,
   ];

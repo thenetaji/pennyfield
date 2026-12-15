@@ -15,6 +15,9 @@ export type YearRow = {
   /** Calendar months the year covers, clipped to the first entry and to today. */
   months: number;
   current: boolean;
+  /** Categories whose monthly spend rose most since the previous year, in minor units. */
+  movers?: { name: string; change: number }[];
+  previousLabel?: string;
 };
 
 type Fmt = { currency: string; locale?: string; decimals?: number };
@@ -152,6 +155,23 @@ function YearLine({
       <Text variant="caption" tone="secondary" numeric className="mt-2">
         {`In ${perMonth(year.income)} · Out ${perMonth(year.spent)} a month`}
       </Text>
+      {year.movers && year.movers.length > 0 ? (
+        <View className="mt-3">
+          <Text variant="caption" tone="secondary">
+            {`Largest monthly increases since ${year.previousLabel}`}
+          </Text>
+          {year.movers.map((m) => (
+            <View key={m.name} className="mt-1 flex-row justify-between">
+              <Text variant="caption" tone="secondary" numberOfLines={1} className="flex-1 pr-3">
+                {m.name}
+              </Text>
+              <Text variant="caption" tone="secondary" numeric>
+                {`+${formatMoney(m.change, fmt.currency, { locale: fmt.locale, decimals: 0 })} a month`}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </Animated.View>
   );
 }

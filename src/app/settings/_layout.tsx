@@ -26,6 +26,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="lock" options={{ title: "Face ID" }} />
       <Stack.Screen name="privacy" options={{ title: "Privacy" }} />
       <Stack.Screen name="reminders" options={{ title: "Reminders" }} />
+      <Stack.Screen name="sms" options={{ title: "Add from bank SMS" }} />
       <Stack.Screen name="top-up" options={{ title: "Auto top-up" }} />
       <Stack.Screen name="backup" options={{ title: "Backup" }} />
       <Stack.Screen name="categories/index" options={{ title: "Categories" }} />

@@ -56,6 +56,17 @@ export type LastAccounts = Partial<
   Record<"expense" | "income" | "transfer" | "transfer_to", string>
 >;
 
+/** A pinned entry offered as one tap on the Add sheet. */
+export interface AddFavourite {
+  title: string;
+  /** Minor units. */
+  amount: number;
+  currency: string;
+  kind: "expense" | "income";
+  categoryId: string | null;
+  accountId: string | null;
+}
+
 export interface SettingsMap {
   display_currency: string;
   theme: "system" | "light" | "dark";
@@ -118,6 +129,14 @@ export interface SettingsMap {
   /** Date the invested money is needed back; investments maturing later are flagged. */
   cash_need_date: string | null;
   reminder_investments: boolean;
+  /** Monthly prompt to match balances with the bank apps. */
+  reminder_balance_check: boolean;
+  /** Epoch ms of the last balance check; null when never. */
+  balance_checked_at: number | null;
+  /** Entries pinned to the Add sheet, in order. */
+  add_favourites: AddFavourite[];
+  /** Keys of automatic suggestions the user dismissed. */
+  add_favourites_hidden: string[];
   /** Account that holds money put into investments; created with the first investment. */
   investments_account_id: string | null;
   /** Main account that tops up the funded accounts; null turns automatic top-ups off. */
@@ -182,6 +201,10 @@ export const DEFAULT_SETTINGS: Readonly<SettingsMap> = {
   tax_year_start_month: 1,
   cash_need_date: null,
   reminder_investments: true,
+  reminder_balance_check: false,
+  balance_checked_at: null,
+  add_favourites: [],
+  add_favourites_hidden: [],
   investments_account_id: null,
   funding_main_account_id: null,
   funded_accounts: [],
@@ -220,6 +243,17 @@ const ENUMS: Partial<Record<SettingKey, readonly unknown[]>> = {
 
 export const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS) as SettingKey[];
 
+function isAddFavourite(value: unknown): value is AddFavourite {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.title === "string" && item.title.trim().length > 0 &&
+    typeof item.amount === "number" && Number.isSafeInteger(item.amount) && item.amount > 0 &&
+    typeof item.currency === "string" && /^[A-Z]{3}$/.test(item.currency) &&
+    (item.kind === "expense" || item.kind === "income") &&
+    (item.accountId === null || typeof item.accountId === "string") &&
+    (item.categoryId === null || typeof item.categoryId === "string");
+}
+
 function decode<K extends SettingKey>(
   key: K,
   raw: string | undefined,
@@ -238,6 +272,10 @@ function decode<K extends SettingKey>(
       (!Array.isArray(value) || value.some((v) => typeof v !== "string"))
     )
       return DEFAULT_SETTINGS[key];
+    if (key === "add_favourites_hidden")
+      return (Array.isArray(value) ? value.filter((item) => typeof item === "string") : []) as SettingsMap[K];
+    if (key === "add_favourites")
+      return (Array.isArray(value) ? (value as unknown[]).filter(isAddFavourite) : []) as SettingsMap[K];
     if (
       key === "last_accounts" &&
       (typeof value !== "object" || value === null || Array.isArray(value))

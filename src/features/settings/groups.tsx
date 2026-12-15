@@ -219,6 +219,13 @@ export function useSettingGroups(): SettingGroup[] {
           href: "/settings/reminders",
         },
         {
+          key: "sms",
+          icon: "message.fill",
+          label: "Add from bank SMS",
+          words: "shortcuts automation debited credited text message",
+          href: "/settings/sms",
+        },
+        {
           key: "archive",
           icon: "tray",
           label: "Archive",

@@ -5,6 +5,11 @@ All notable changes to Pennyfield. The format follows [Keep a Changelog](https:/
 ## 0.9.0 update - 2026-12-15
 
 ### Changed
+- Setup asks for your currency, with no opening balance to enter. The shorter introduction uses everyday examples and opens your first transaction.
+- Adding a transaction keeps amount, description, category, account and date up front. Notes, tags, receipts, repeat and split are under Add details. Fields scroll above the Android keyboard, with the existing iOS keyboard handling retained.
+- Accounts has Check balances, with an optional monthly reminder. Each difference is recorded as one adjustment in that account’s currency.
+- Pin transactions as favourites from Activity, or reuse suggestions based on repeated entries.
+- By year shows which categories increased most in average monthly spending. Bank message entry supports Indian INR alerts, with paste and review on both platforms and Shortcuts instructions on iOS.
 - **Insights, All time:** calmer, in white and grey; red only when more went out than came in. Saved shows its share of income and a monthly figure, and Came in and Went out each show theirs.
 - **By year:** each year says how many months it covers ("6 months", "9 months so far") and what came in and went out a month, so a part year compares fairly with a full one.
 - **Add sheet:** Expense, Income, Transfer and Lend have their colours back: coral, green, blue and amber on the tab, the amount and the Save key.
