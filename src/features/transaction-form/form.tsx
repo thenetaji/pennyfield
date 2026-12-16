@@ -367,6 +367,9 @@ function TransactionForm({
   const scrollY = React.useRef(0);
   const wasKeyboardVisible = React.useRef(keyboardVisible);
   const [viewportHeight, setViewportHeight] = React.useState(0);
+  const [entryHeight, setEntryHeight] = React.useState(0);
+  const [fieldsHeight, setFieldsHeight] = React.useState(0);
+  const [favouritesHeight, setFavouritesHeight] = React.useState(0);
   const textEditing = inputFocus !== null || keyboardVisible;
 
   const revealInput = React.useCallback(() => {
@@ -810,7 +813,12 @@ function TransactionForm({
   );
   const showKeypad = keypadOpen && !textEditing;
   const timeChanged = minuteOfDay(draft.occurredAt) !== initialMinute;
-  const keyHeight = 52;
+  const readoutHeight = crossCurrency ? 152 : textEditing ? 80 : 112;
+  const keyHeight = entryHeight && fieldsHeight
+    ? Math.max(52, Math.min(64, Math.floor(
+        (entryHeight - fieldsHeight - favouritesHeight - readoutHeight - insets.bottom - 48) / 4,
+      )))
+    : 52;
   const staticDisplay = (minor: number, digits: number) =>
     deriveKeypad(createKeypadState(digits, minor)).display;
   const mainFocused = focus === "amount";
@@ -960,12 +968,16 @@ function TransactionForm({
         />
       </View>
 
-      <View className="flex-1" style={{ paddingBottom: keyboardInset }}>
+      <View
+        className="flex-1"
+        style={{ paddingBottom: keyboardInset }}
+        onLayout={(event) => setEntryHeight(event.nativeEvent.layout.height)}
+      >
         <View ref={scrollViewport} collapsable={false} className="flex-1">
           <ScrollView
             ref={scroller}
             className="flex-1"
-            contentContainerStyle={{ flexGrow: 1, paddingBottom: 16 }}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets={false}
@@ -982,7 +994,8 @@ function TransactionForm({
             <View
               className="justify-center py-2"
               style={{
-                minHeight: crossCurrency ? 152 : textEditing ? 80 : 112,
+                minHeight: readoutHeight,
+                flexGrow: showKeypad ? 1 : 0,
               }}
             >
               <View style={{ opacity: receivesFocused ? 0.45 : 1 }}>
@@ -1060,22 +1073,10 @@ function TransactionForm({
               ) : null}
             </View>
 
-            {mode === "new" &&
-            !isTransfer &&
-            !isLend &&
-            !draft.splits &&
-            draft.amount === 0 &&
-            !draft.title.trim() &&
-            !textEditing ? (
-              <AddFavourites
-                kind={draft.kind === "income" ? "income" : "expense"}
-                onSelect={applyFavourite}
-              />
-            ) : null}
-
             <View
               className="mx-4 overflow-hidden rounded-2xl bg-surface"
               style={cardBorder}
+              onLayout={(event) => setFieldsHeight(event.nativeEvent.layout.height)}
             >
               <Input
                 ref={titleInput}
@@ -1438,6 +1439,14 @@ function TransactionForm({
 
         {showKeypad ? (
           <View className="bg-bg" style={{ paddingBottom: insets.bottom }}>
+            <View onLayout={(event) => setFavouritesHeight(event.nativeEvent.layout.height)}>
+              {mode === "new" && !isTransfer && !isLend && !draft.splits ? (
+                <AddFavourites
+                  kind={draft.kind === "income" ? "income" : "expense"}
+                  onSelect={applyFavourite}
+                />
+              ) : null}
+            </View>
             <Keypad
               keyHeight={keyHeight}
               onKey={onKey}

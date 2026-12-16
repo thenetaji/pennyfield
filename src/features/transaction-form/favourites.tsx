@@ -1,4 +1,4 @@
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, ScrollView } from "react-native";
 
 import { formatMoney } from "@pennyfield/money";
 import { addDays } from "@pennyfield/dates";
@@ -55,9 +55,7 @@ export function AddFavourites({ kind, onSelect }: Props) {
   };
 
   return (
-    <View className="gap-2">
-      <Text variant="footnote" tone="secondary" className="px-4">Favourites</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2 px-4 pb-1">
+      <ScrollView horizontal accessibilityLabel="Favourite transactions" style={{ flexGrow: 0 }} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="items-center gap-2 px-4 py-1">
         {rows.map(({ entry, pinned: isPinned }) => (
           <Pressable key={favouriteKey(entry)} role="button" className="min-h-11 flex-row items-center gap-2 rounded-full bg-fill px-3 py-2" haptic="light"
             accessibilityLabel={`${entry.title}, ${formatMoney(entry.amount, entry.currency)}, ${isPinned ? "favourite" : "suggested"}`}
@@ -67,12 +65,11 @@ export function AddFavourites({ kind, onSelect }: Props) {
               if (account) onSelect({ ...entry, accountId: account.id });
             }}
             onLongPress={() => remove(entry, isPinned)}>
-            {isPinned ? <AppIcon name="pin.fill" size={12} color={colors.textSecondary} /> : null}
+            <AppIcon name={isPinned ? "pin.fill" : "clock.arrow.circlepath"} size={12} color={colors.textSecondary} />
             <Text variant="callout" numberOfLines={1}>{entry.title}</Text>
             <Text variant="callout" tone="secondary" numeric>{formatMoney(entry.amount, entry.currency, { sign: "none" })}</Text>
           </Pressable>
         ))}
       </ScrollView>
-    </View>
   );
 }
