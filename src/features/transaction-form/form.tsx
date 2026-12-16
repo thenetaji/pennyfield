@@ -909,6 +909,9 @@ function TransactionForm({
 
   return (
     <View
+      // Keep scroll views below this native boundary. Form sheets otherwise
+      // resize flattened scroll views to the sheet frame, ignoring our layout.
+      collapsable={false}
       className="flex-1 bg-bg"
       style={{ paddingTop: Platform.OS === "ios" ? 8 : 0 }}
     >
@@ -969,6 +972,7 @@ function TransactionForm({
       </View>
 
       <View
+        collapsable={false}
         className="flex-1"
         style={{ paddingBottom: keyboardInset }}
         onLayout={(event) => setEntryHeight(event.nativeEvent.layout.height)}
@@ -978,6 +982,8 @@ function TransactionForm({
             ref={scroller}
             className="flex-1"
             contentContainerStyle={{ flexGrow: 1, paddingBottom: 8 }}
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustContentInsets={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets={false}
@@ -1438,8 +1444,8 @@ function TransactionForm({
         </View>
 
         {showKeypad ? (
-          <View className="bg-bg" style={{ paddingBottom: insets.bottom }}>
-            <View onLayout={(event) => setFavouritesHeight(event.nativeEvent.layout.height)}>
+          <View collapsable={false} className="bg-bg" style={{ flexShrink: 0, paddingBottom: insets.bottom }}>
+            <View collapsable={false} onLayout={(event) => setFavouritesHeight(event.nativeEvent.layout.height)}>
               {mode === "new" && !isTransfer && !isLend && !draft.splits ? (
                 <AddFavourites
                   kind={draft.kind === "income" ? "income" : "expense"}

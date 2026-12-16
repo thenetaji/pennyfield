@@ -55,7 +55,7 @@ export function AddFavourites({ kind, onSelect }: Props) {
   };
 
   return (
-      <ScrollView horizontal accessibilityLabel="Favourite transactions" style={{ flexGrow: 0 }} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="items-center gap-2 px-4 py-1">
+      <ScrollView horizontal accessibilityLabel="Favourite transactions" style={{ height: 52, flexGrow: 0, flexShrink: 0 }} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="items-center gap-2 px-4 py-1">
         {rows.map(({ entry, pinned: isPinned }) => (
           <Pressable key={favouriteKey(entry)} role="button" className="min-h-11 flex-row items-center gap-2 rounded-full bg-fill px-3 py-2" haptic="light"
             accessibilityLabel={`${entry.title}, ${formatMoney(entry.amount, entry.currency)}, ${isPinned ? "favourite" : "suggested"}`}
