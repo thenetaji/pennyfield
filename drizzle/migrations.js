@@ -10,6 +10,7 @@ import m0005 from './0005_lonely_rocket_racer.sql';
 import m0006 from './0006_mature_payback.sql';
 import m0007 from './0007_mushy_jackpot.sql';
 import m0008 from './0008_absent_lily_hollister.sql';
+import m0009 from './0009_bond_payouts.sql';
 
   export default {
     journal,
@@ -22,7 +23,8 @@ m0004,
 m0005,
 m0006,
 m0007,
-m0008
+m0008,
+m0009
     }
   }
   

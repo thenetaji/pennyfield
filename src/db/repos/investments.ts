@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { keyToLocalMs, type DateKey } from "@pennyfield/dates";
+import { addDays, toDateKey, keyToLocalMs, type DateKey } from "@pennyfield/dates";
 import { newId } from "@pennyfield/data";
 
 import {
@@ -10,6 +10,7 @@ import {
   type InvestmentStatus,
   type PayoutTotals,
 } from "@/lib/investments/tax";
+import { autoCredit, pendingFlows, withholding } from "@/lib/investments/payouts";
 import { ValidationError } from "../errors";
 import {
   accounts,
@@ -50,6 +51,9 @@ export interface InvestmentInput {
   closedOn?: DateKey | null;
   /** Account the money came from; null when it left before tracking began. */
   fromAccountId?: string | null;
+  autoAccountId?: string | null;
+  autoFrom?: DateKey | null;
+  withholdingPercent?: number;
   /** First interest date; later payouts repeat from it. */
   firstPayoutDate?: DateKey | null;
   /** Interest per payout as the issuer states it, minor units. */
@@ -73,6 +77,8 @@ export interface PayoutInput {
   /** Before tax withheld; positive minor units. */
   gross: number;
   tds?: number;
+  /** Part of the total sale proceeds to classify as interest. */
+  includedInterest?: number;
   /** Account the money arrived in; null keeps it out of balances. */
   accountId?: string | null;
   note?: string;
@@ -128,6 +134,10 @@ function validateInvestment(input: InvestmentInput): void {
     throw new ValidationError("invalid_input", "matures before it was bought");
   if (input.closedOn && input.closedOn < input.buyDate)
     throw new ValidationError("invalid_input", "closed before it was bought");
+  assertDate(input.autoFrom, "auto credit start");
+  const percent = input.withholdingPercent ?? 0;
+  if (!Number.isFinite(percent) || percent < 0 || percent >= 100)
+    throw new ValidationError("invalid_input", "Withholding must be between 0 and 100%.");
   assertDate(input.firstPayoutDate, "first payout date");
   if (input.firstPayoutDate && input.firstPayoutDate <= input.buyDate)
     throw new ValidationError("invalid_input", "first payout is before it was bought");
@@ -145,6 +155,10 @@ function validateInvestment(input: InvestmentInput): void {
 
 function validatePayout(input: PayoutInput): void {
   assertDate(input.dateKey, "date");
+  const interest = input.includedInterest ?? 0;
+  if (!Number.isSafeInteger(interest) || interest < 0 || interest >= input.gross ||
+      (interest > 0 && input.kind !== "sale"))
+    throw new ValidationError("invalid_input", "Interest must be less than the sale total.");
   const tds = input.tds ?? 0;
   if (!Number.isInteger(input.gross) || !Number.isInteger(tds))
     throw new ValidationError("amount_not_integer");
@@ -391,6 +405,9 @@ function toRow(input: InvestmentInput) {
     maturityDate: input.maturityDate ?? null,
     closedOn: input.closedOn ?? null,
     fromAccountId: input.fromAccountId ?? null,
+    autoAccountId: input.autoAccountId ?? null,
+    autoFrom: input.autoAccountId ? input.autoFrom ?? toDateKey(Date.now()) : null,
+    withholdingPercent: input.withholdingPercent ?? 0,
     firstPayoutDate: input.firstPayoutDate ?? null,
     couponAmount: input.couponAmount ?? null,
     redemptionAmount: input.redemptionAmount ?? null,
@@ -424,6 +441,7 @@ export function createInvestment(
     };
     tx.insert(investments).values(row).run();
     syncLedger(tx, row.id, now);
+    if (row.autoAccountId) postInterest(tx, row, toDateKey(now), now);
     return getInvestment(tx, row.id) ?? row;
   });
 }
@@ -436,15 +454,17 @@ export function updateInvestment(
 ): InvestmentRow {
   validateInvestment(input);
   return db.transaction((tx) => {
-    if (!getInvestment(tx, id)) throw new ValidationError("not_found");
+    const previous = getInvestment(tx, id);
+    if (!previous) throw new ValidationError("not_found");
     tx.update(investments)
-      .set({ ...toRow(input), updatedAt: now })
+      .set({ ...toRow({ ...previous, ...input }), updatedAt: now })
       .where(eq(investments.id, id))
       .run();
     syncLedger(tx, id, now);
     const row = getInvestment(tx, id);
     if (!row) throw new ValidationError("not_found");
-    return row;
+    if (row.autoAccountId) postInterest(tx, row, toDateKey(now), now);
+    return getInvestment(tx, id) ?? row;
   });
 }
 
@@ -467,73 +487,104 @@ export function deleteInvestment(db: Db, id: string): void {
   });
 }
 
-/** Records money coming back. Maturity or a sale also closes the investment on that date. */
-export function addPayout(
-  db: Db,
-  investmentId: string,
-  input: PayoutInput,
-  now = Date.now(),
-): PayoutRow {
-  validatePayout(input);
-  return db.transaction((tx) => {
-    const inv = getInvestment(tx, investmentId);
-    if (!inv) throw new ValidationError("not_found");
-    const row: PayoutRow = {
-      id: newId(),
-      investmentId,
-      kind: input.kind,
-      dateKey: input.dateKey,
-      gross: input.gross,
-      tds: input.tds ?? 0,
-      accountId: input.accountId ?? null,
-      transactionId: null,
-      note: clean(input.note),
-      createdAt: now,
-    };
-    tx.insert(investmentPayouts).values(row).run();
-    if (!inv.closedOn && (input.kind === "maturity" || input.kind === "sale"))
-      tx.update(investments)
-        .set({ closedOn: input.dateKey, updatedAt: now })
-        .where(eq(investments.id, investmentId))
-        .run();
-    syncLedger(tx, investmentId, now);
-    return getPayout(tx, row.id) ?? row;
-  });
+/** Post only stated coupons or issuer schedule amounts. Yield alone is not a coupon. */
+function postInterest(db: Db, inv: InvestmentRow, today: DateKey, now: number): number {
+  if (inv.closedOn || !inv.autoAccountId || !inv.autoFrom || inv.autoFrom > today) return 0;
+  const account = usableAccount(db, inv.autoAccountId, inv.currency);
+  if (!account || account.archivedAt || account.id === getSetting(db, "investments_account_id")) return 0;
+  const plan = { ...inv, schedule: listSchedule(db, inv.id) };
+  const due = pendingFlows(plan, payoutsOf(db, inv.id)).filter((flow) =>
+    flow.dateKey <= today && autoCredit(plan, flow),
+  );
+  for (const flow of due) {
+    const tds = withholding(flow.amount, inv.withholdingPercent);
+    const entry = createTransaction(db, {
+      kind: "income",
+      title: `Interest, ${inv.name}`,
+      amount: flow.amount - tds,
+      accountId: account.id,
+      categoryId: findOrCreateCategory(db, "income", INTEREST_CATEGORY),
+      occurredAt: noon(flow.dateKey),
+    }, now);
+    db.insert(investmentPayouts).values({
+      id: newId(), investmentId: inv.id, kind: "interest", dateKey: flow.dateKey,
+      gross: flow.amount, tds, accountId: account.id, transactionId: entry.id,
+      automatic: true, createdAt: now,
+    }).run();
+  }
+  // Corrections and intentional deletions of a posted payment must survive the next launch.
+  const last = due.at(-1);
+  if (last)
+    db.update(investments).set({ autoFrom: addDays(last.dateKey, 1), updatedAt: now })
+      .where(eq(investments.id, inv.id)).run();
+  return due.length;
+}
+
+export function postDueInterest(db: Db, today: DateKey, now = Date.now()): number {
+  return db.transaction((tx) =>
+    listAllInvestments(tx).reduce((n, inv) => n + postInterest(tx, inv, today, now), 0),
+  );
 }
 
 export function getPayout(db: Db, id: string): PayoutRow | undefined {
-  return db
-    .select()
-    .from(investmentPayouts)
-    .where(eq(investmentPayouts.id, id))
-    .get();
+  return db.select().from(investmentPayouts).where(eq(investmentPayouts.id, id)).get();
 }
 
-export function updatePayout(
-  db: Db,
-  id: string,
-  input: PayoutInput,
-  now = Date.now(),
-): PayoutRow {
+const closes = (kind: PayoutKind) => kind === "sale" || kind === "maturity";
+
+function removeRow(db: Db, row: PayoutRow) {
+  if (row.transactionId)
+    db.delete(transactions).where(eq(transactions.id, row.transactionId)).run();
+  db.delete(investmentPayouts).where(eq(investmentPayouts.id, row.id)).run();
+}
+
+/** A sale's principal and interest always share a date, destination and lifecycle. */
+function savePayout(db: Db, investmentId: string, input: PayoutInput, now: number, existing?: PayoutRow) {
   validatePayout(input);
+  const inv = getInvestment(db, investmentId);
+  if (!inv) throw new ValidationError("not_found");
+  if (existing?.saleId) throw new ValidationError("invalid_input", "Edit the sale to change its interest.");
+  if (input.dateKey < inv.buyDate)
+    throw new ValidationError("invalid_input", "The payout date is before the purchase.");
+  const others = payoutsOf(db, investmentId).filter((p) => p.id !== existing?.id);
+  if (closes(input.kind) && others.some((p) => closes(p.kind)))
+    throw new ValidationError("invalid_input", "This investment already has a closing payment.");
+  if (closes(input.kind) && others.some((p) => p.automatic && p.dateKey > input.dateKey))
+    throw new ValidationError("invalid_input", "Review and remove automatic payments after this date first.");
+  const id = existing?.id ?? newId();
+  const interest = input.includedInterest ?? 0;
+  const row = {
+    kind: input.kind, dateKey: input.dateKey, gross: input.gross - interest,
+    tds: input.tds ?? 0, accountId: input.accountId ?? null, note: clean(input.note),
+  };
+  if (existing)
+    db.update(investmentPayouts).set(row).where(eq(investmentPayouts.id, id)).run();
+  else
+    db.insert(investmentPayouts).values({ ...row, id, investmentId, createdAt: now }).run();
+  const previous = others.find((p) => p.saleId === id);
+  if (previous) removeRow(db, previous);
+  if (interest > 0)
+    db.insert(investmentPayouts).values({
+      id: newId(), investmentId, saleId: id, dateKey: input.dateKey,
+      kind: "interest", gross: interest, accountId: row.accountId, createdAt: now,
+    }).run();
+  if (closes(input.kind) || (existing && closes(existing.kind)))
+    db.update(investments)
+      .set({ closedOn: closes(input.kind) ? input.dateKey : null, updatedAt: now })
+      .where(eq(investments.id, investmentId)).run();
+  syncLedger(db, investmentId, now);
+  return getPayout(db, id)!;
+}
+
+export function addPayout(db: Db, investmentId: string, input: PayoutInput, now = Date.now()): PayoutRow {
+  return db.transaction((tx) => savePayout(tx, investmentId, input, now));
+}
+
+export function updatePayout(db: Db, id: string, input: PayoutInput, now = Date.now()): PayoutRow {
   return db.transaction((tx) => {
     const existing = getPayout(tx, id);
     if (!existing) throw new ValidationError("not_found");
-    tx.update(investmentPayouts)
-      .set({
-        kind: input.kind,
-        dateKey: input.dateKey,
-        gross: input.gross,
-        tds: input.tds ?? 0,
-        accountId: input.accountId ?? null,
-        note: clean(input.note),
-      })
-      .where(eq(investmentPayouts.id, id))
-      .run();
-    syncLedger(tx, existing.investmentId, now);
-    const row = getPayout(tx, id);
-    if (!row) throw new ValidationError("not_found");
-    return row;
+    return savePayout(tx, existing.investmentId, input, now, existing);
   });
 }
 
@@ -541,11 +592,13 @@ export function deletePayout(db: Db, id: string, now = Date.now()): void {
   db.transaction((tx) => {
     const existing = getPayout(tx, id);
     if (!existing) return;
-    if (existing.transactionId)
-      tx.delete(transactions)
-        .where(eq(transactions.id, existing.transactionId))
-        .run();
-    tx.delete(investmentPayouts).where(eq(investmentPayouts.id, id)).run();
+    if (existing.saleId) throw new ValidationError("invalid_input", "Edit the sale to change its interest.");
+    const linked = payoutsOf(tx, existing.investmentId).find((p) => p.saleId === id);
+    if (linked) removeRow(tx, linked);
+    removeRow(tx, existing);
+    if (closes(existing.kind))
+      tx.update(investments).set({ closedOn: null, updatedAt: now })
+        .where(eq(investments.id, existing.investmentId)).run();
     syncLedger(tx, existing.investmentId, now);
   });
 }
@@ -649,7 +702,8 @@ export function setSchedule(
       throw new ValidationError("amount_not_positive");
   }
   db.transaction((tx) => {
-    if (!getInvestment(tx, investmentId)) throw new ValidationError("not_found");
+    const inv = getInvestment(tx, investmentId);
+    if (!inv) throw new ValidationError("not_found");
     tx.delete(investmentSchedule)
       .where(eq(investmentSchedule.investmentId, investmentId))
       .run();
@@ -665,5 +719,6 @@ export function setSchedule(
           })),
         )
         .run();
+    if (inv.autoAccountId) postInterest(tx, inv, toDateKey(Date.now()), Date.now());
   });
 }

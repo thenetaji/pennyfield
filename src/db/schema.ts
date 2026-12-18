@@ -310,6 +310,10 @@ export const investments = sqliteTable(
     closedOn: text("closed_on"),
     /** Account the money came from; null when it left before tracking began. */
     fromAccountId: text("from_account_id"),
+    /** Only confirmed interest payments on or after this cursor are posted. */
+    autoAccountId: text("auto_account_id"),
+    autoFrom: text("auto_from"),
+    withholdingPercent: real("withholding_percent").notNull().default(0),
     /** Ledger entries this investment posted, rewritten on every change. */
     buyTransactionId: text("buy_transaction_id"),
     closeTransactionId: text("close_transaction_id"),
@@ -358,6 +362,9 @@ export const investmentPayouts = sqliteTable(
       .references(() => investments.id, { onDelete: "cascade" }),
     kind: text("kind").$type<PayoutKind>().notNull(),
     dateKey: text("date_key").notNull(),
+    /** A sale and its included interest are edited and reversed together. */
+    saleId: text("sale_id"),
+    automatic: integer("automatic", { mode: "boolean" }).notNull().default(false),
     /** Before tax was withheld, in the investment's currency. */
     gross: integer("gross").notNull(),
     tds: integer("tds").notNull().default(0),

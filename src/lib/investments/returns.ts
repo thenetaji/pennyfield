@@ -33,9 +33,12 @@ export type Terms = Pick<
 > & {
   /** The issuer's schedule; when present it replaces the calculated one. */
   schedule?: readonly ExpectedFlow[];
+  type?: InvestmentRow["type"];
+  units?: number | null;
+  faceValue?: number | null;
 };
 
-const PERIOD_MONTHS: Partial<Record<InvestmentPayoutSchedule, number>> = {
+export const PERIOD_MONTHS: Partial<Record<InvestmentPayoutSchedule, number>> = {
   monthly: 1,
   quarterly: 3,
   half_yearly: 6,
@@ -59,13 +62,18 @@ const byDate = (a: ExpectedFlow, b: ExpectedFlow) =>
 
 /** What comes back at maturity: the stated redemption value, else the amount invested. */
 export const redemptionOf = (
-  inv: Pick<Terms, "amount" | "redemptionAmount" | "payout" | "couponAmount">,
-) => (quotesMaturityAmount(inv) ? inv.amount : (inv.redemptionAmount ?? inv.amount));
+  inv: Pick<Terms, "amount" | "redemptionAmount" | "payout" | "couponAmount" | "type" | "faceValue" | "units">,
+ ) => {
+  if (quotesMaturityAmount(inv)) return inv.amount;
+  const face = inv.faceValue && inv.units ? Math.round(inv.faceValue * inv.units) : null;
+  return inv.redemptionAmount ?? face ?? inv.amount;
+};
 
 /** A deposit paying at maturity whose stated amount back is above the amount put in: that amount includes the interest. */
 const quotesMaturityAmount = (
-  inv: Pick<Terms, "amount" | "redemptionAmount" | "payout" | "couponAmount">,
+  inv: Pick<Terms, "amount" | "redemptionAmount" | "payout" | "couponAmount" | "type" | "faceValue" | "units">,
 ) =>
+  (!inv.type || inv.type === "fd") &&
   !PERIOD_MONTHS[inv.payout] &&
   !inv.couponAmount &&
   inv.redemptionAmount !== null &&
@@ -124,7 +132,12 @@ export function expectedFlows(inv: Terms): ExpectedFlow[] {
   let previous = inv.buyDate;
   for (let k = 0; ; k += 1) {
     const next = addMonths(first, months * k);
-    if (next >= maturity) break;
+    if (next >= maturity) {
+      // A regular coupon due exactly at redemption is separate from principal.
+      if (next === maturity && inv.couponAmount)
+        flows.push({ dateKey: next, kind: "interest", amount: coupon });
+      break;
+    }
     if (next > inv.buyDate)
       flows.push({ dateKey: next, kind: "interest", amount: coupon });
     previous = next;

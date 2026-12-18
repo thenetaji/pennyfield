@@ -119,6 +119,16 @@ function AccountsCard({
           </Pressable>
         ))}
       </ScrollView>
+      <Pressable
+        role="button"
+        accessibilityLabel="Check balances"
+        accessibilityHint="Compare your actual balances with Pennyfield"
+        className="min-h-12 flex-row items-center justify-between border-t border-border px-4"
+        onPress={() => router.push("/accounts/check")}
+      >
+        <Text variant="callout" tone="accent">Check balances</Text>
+        <SymbolIcon name="chevron.right" size={12} color={colors.textTertiary} />
+      </Pressable>
     </Card>
   );
 }

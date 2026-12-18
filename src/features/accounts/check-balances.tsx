@@ -45,7 +45,7 @@ export function CheckBalancesScreen() {
     <View className="flex-1 bg-bg" style={{ paddingBottom: insets.bottom }}>
       <ScrollView className="flex-1" contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerClassName="gap-4 px-4 py-4 pb-8" automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}>
         <Text variant="subhead" tone="secondary">
-          Enter the balances shown by your bank, or count your cash. Leave accounts blank to skip them.
+          Check any account at any time. Enter the actual balance to see the difference. Leave other accounts blank.
         </Text>
         {accounts.map((account) => {
           const text = values[account.id] ?? "";
@@ -63,8 +63,18 @@ export function CheckBalancesScreen() {
               <Input value={text} onChangeText={(value) => setValues((current) => ({ ...current, [account.id]: value }))} placeholder="Current balance" accessibilityLabel={`Current balance for ${account.name}, ${account.currency}`} keyboardType={Platform.OS === "ios" ? "numbers-and-punctuation" : "default"} returnKeyType="done" />
               {text.trim() ? (
                 <Text variant="footnote" tone={counted === null ? "warning" : "secondary"} numeric accessibilityLiveRegion="polite">
-                  {counted === null ? "Enter a valid balance" : fix ? `${formatMoney(fix.amount, account.currency, { sign: "none" })} ${fix.kind === "expense" ? "to subtract" : "to add"}` : "Balance matches"}
+                  {counted === null ? "Enter a valid balance" : fix ? `${formatMoney(fix.amount, account.currency, { sign: "none" })} ${fix.kind === "expense" ? "less than recorded" : "more than recorded"}` : "Balance matches"}
                 </Text>
+              ) : null}
+              {fix ? (
+                <Button variant="secondary" size="sm"
+                  onPress={() => router.push({
+                    pathname: "/transaction/new",
+                    params: { accountId: account.id, currency: account.currency,
+                      kind: fix.kind, amount: String(fix.amount) },
+                  })}>
+                  {fix.kind === "expense" ? "Add missing expense" : "Add missing income"}
+                </Button>
               ) : null}
             </Card>
           );
@@ -72,7 +82,7 @@ export function CheckBalancesScreen() {
         <Button size="lg" disabled={invalid || entered.length === 0} onPress={save}>
           {changes.length > 0 ? `Save ${changes.length === 1 ? "adjustment" : "adjustments"}` : "Confirm balances"}
         </Button>
-        {changes.length > 0 ? <Text variant="footnote" tone="secondary">Each difference is recorded as one transaction.</Text> : null}
+        {changes.length > 0 ? <Text variant="footnote" tone="secondary">Save only if you can’t identify the missing transactions. Each remaining difference creates one adjustment.</Text> : null}
       </ScrollView>
     </View>
   );

@@ -130,6 +130,7 @@ export function createActions(db: Db) {
       skip: write(recurring.skip),
     },
     investments: {
+      postDueInterest: write(investments.postDueInterest),
       create: write(investments.createInvestment),
       update: write(investments.updateInvestment),
       delete: write(investments.deleteInvestment),

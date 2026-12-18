@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 
 import { transactions } from "../schema";
-import { createTestDb, makeAccounts } from "../test-helpers";
+import { createTestDb, makeAccounts, at } from "../test-helpers";
 import { deleteAccount, getAccountBalance } from "./accounts";
 import { exportBackup, restoreBackup } from "./backup";
 import {
@@ -13,6 +13,7 @@ import {
   getInvestmentDetail,
   listInvestments,
   listSchedule,
+  postDueInterest,
   setSchedule,
   updateInvestment,
   updatePayout,
@@ -273,5 +274,122 @@ describe("investments ledger", () => {
     expect(() =>
       createInvestment(db, { ...FD, firstPayoutDate: "2026-04-01" }),
     ).toThrow();
+  });
+
+  it("auto-credits stated coupons once, net of withholding", () => {
+    const { db, bank } = setup();
+    const inv = createInvestment(db, {
+      ...FD,
+      name: "NHAI bond",
+      type: "bond",
+      payout: "quarterly",
+      buyDate: "2026-04-10",
+      maturityDate: "2027-04-10",
+      firstPayoutDate: "2026-07-10",
+      couponAmount: 180_000,
+      fromAccountId: bank.id,
+      autoAccountId: bank.id,
+      autoFrom: "2026-07-01",
+      withholdingPercent: 10,
+    }, at("2026-07-15"));
+    expect(getAccountBalance(db, bank.id)).toBe(5_000_000 - 10_000_000 + 162_000);
+    expect(inv.autoFrom).toBe("2026-07-11");
+
+    expect(postDueInterest(db, "2026-07-15", at("2026-07-15"))).toBe(0);
+    expect(postDueInterest(db, "2026-10-15", at("2026-10-15"))).toBe(1);
+
+    const detail = getInvestmentDetail(db, inv.id, "2026-10-15");
+    expect(detail?.payouts).toHaveLength(2);
+    expect(detail?.payouts.every((p) => p.automatic && p.tds === 18_000)).toBe(true);
+    expect(detail?.totals.interest).toBe(360_000);
+    expect(getAccountBalance(db, bank.id)).toBe(5_000_000 - 10_000_000 + 324_000);
+  });
+
+  it("does not repost an automatic payout deleted from Activity", () => {
+    const { db, bank } = setup();
+    const inv = createInvestment(db, {
+      ...FD,
+      type: "bond",
+      payout: "quarterly",
+      firstPayoutDate: "2026-07-10",
+      couponAmount: 180_000,
+      fromAccountId: bank.id,
+      autoAccountId: bank.id,
+      autoFrom: "2026-07-01",
+    }, at("2026-07-15"));
+    const auto = getInvestmentDetail(db, inv.id, "2026-07-15")?.payouts[0];
+    expect(auto?.automatic).toBe(true);
+    deletePayout(db, auto?.id ?? "");
+    expect(postDueInterest(db, "2026-07-15", at("2026-07-15"))).toBe(0);
+    expect(getInvestmentDetail(db, inv.id, "2026-07-15")?.payouts).toHaveLength(0);
+  });
+
+  it("auto-credits only stated coupons, not a calculated yield", () => {
+    const { db, bank } = setup();
+    const inv = createInvestment(db, {
+      ...FD,
+      name: "Yield only",
+      type: "bond",
+      rate: 7.2,
+      payout: "quarterly",
+      firstPayoutDate: "2026-07-10",
+      fromAccountId: bank.id,
+      autoAccountId: bank.id,
+      autoFrom: "2026-04-10",
+    }, at("2026-12-18"));
+    expect(postDueInterest(db, "2026-12-18", at("2026-12-18"))).toBe(0);
+    expect(getInvestmentDetail(db, inv.id, "2026-12-18")?.payouts).toHaveLength(0);
+    expect(entries(db)).toHaveLength(1);
+  });
+
+  it("splits interest out of a sale and credits the account once", () => {
+    const { db, bank } = setup();
+    const inv = createInvestment(db, {
+      ...FD,
+      name: "NHAI bond",
+      type: "bond",
+      listed: true,
+      amount: 9_800_000,
+      rate: 7.2,
+      payout: "yearly",
+      fromAccountId: bank.id,
+    });
+    const sale = addPayout(db, inv.id, {
+      kind: "sale",
+      dateKey: "2026-08-01",
+      gross: 10_050_000,
+      includedInterest: 150_000,
+      accountId: bank.id,
+    });
+    expect(sale.gross).toBe(9_900_000);
+    let detail = getInvestmentDetail(db, inv.id, "2026-08-02");
+    expect(detail?.payouts).toHaveLength(2);
+    const interest = detail?.payouts.find((p) => p.saleId === sale.id);
+    expect(interest?.kind).toBe("interest");
+    expect(interest?.gross).toBe(150_000);
+    expect(detail?.gain).toBe(100_000);
+    expect(getAccountBalance(db, bank.id)).toBe(5_000_000 - 9_800_000 + 10_050_000);
+    expect(holdingBalance(db)).toBe(0);
+
+    updatePayout(db, sale.id, {
+      kind: "sale",
+      dateKey: "2026-08-01",
+      gross: 10_200_000,
+      includedInterest: 200_000,
+      accountId: bank.id,
+    });
+    detail = getInvestmentDetail(db, inv.id, "2026-08-02");
+    expect(detail?.payouts).toHaveLength(2);
+    expect(detail?.totals.interest).toBe(200_000);
+    expect(detail?.gain).toBe(200_000);
+    expect(getAccountBalance(db, bank.id)).toBe(5_000_000 - 9_800_000 + 10_200_000);
+    expect(holdingBalance(db)).toBe(0);
+
+    deletePayout(db, sale.id);
+    detail = getInvestmentDetail(db, inv.id, "2026-08-02");
+    expect(detail?.payouts).toHaveLength(0);
+    expect(detail?.investment.closedOn).toBeNull();
+    expect(holdingBalance(db)).toBe(9_800_000);
+    expect(getAccountBalance(db, bank.id)).toBe(5_000_000 - 9_800_000);
   });
 });

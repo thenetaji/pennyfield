@@ -2,6 +2,7 @@ import { keyToLocalMs, toDateKey, type DateKey } from "@pennyfield/dates";
 import {
   currencySymbol,
   formatMoneyForSpeech,
+  formatMoney,
   minorDigits,
 } from "@pennyfield/money";
 import { haptic } from "@pennyfield/theme";
@@ -11,6 +12,8 @@ import {
   ListGroup,
   ListRow,
   SegmentedControl,
+  Text,
+  showToast,
 } from "@pennyfield/ui";
 import { useRouter } from "expo-router";
 import * as React from "react";
@@ -20,6 +23,7 @@ import { useActions } from "@/data/actions";
 import {
   useAccounts,
   useInvestment,
+  useExpectedFlows,
   useSettings,
   useTaxContext,
   useTodayKey,
@@ -34,6 +38,8 @@ import { useSheetHeader } from "@/features/entry/sheet-header";
 import { useAmountEntry } from "@/features/entry/use-amount-entry";
 import { DatePicker } from "@/features/transaction-form/date-picker";
 
+import { pendingFlows, saleInterest, withholding } from "@/lib/investments/payouts";
+import { redemptionOf } from "@/lib/investments/returns";
 import { parseMinor } from "./format";
 
 const KINDS: readonly PayoutKind[] = [
@@ -53,11 +59,12 @@ export function PayoutForm({
   investmentId,
   payoutId,
   startKind,
+  dueDate,
 }: {
   investmentId: string;
   payoutId?: string;
-  /** "sale" opens ready to record selling early, with what is still invested filled in. */
-  startKind?: "sale";
+  startKind?: PayoutKind;
+  dueDate?: DateKey;
 }) {
   const router = useRouter();
   const actions = useActions();
@@ -73,33 +80,53 @@ export function PayoutForm({
 
   const currency = inv?.currency ?? settings.display_currency;
   const digits = minorDigits(currency);
-  const left = inv ? inv.amount - (detail?.totals.principalBack ?? 0) : 0;
+  const { flows, entered } = useExpectedFlows(investmentId);
+  const payouts = detail?.payouts ?? [];
+  const linked = source && payouts.find((p) => p.saleId === source.id);
+  const principalBack = (detail?.totals.principalBack ?? 0) -
+    (source && source.kind !== "interest" ? source.gross : 0);
+  const left = inv ? inv.amount - principalBack : 0;
+  const maturity = inv ? Math.max(0, redemptionOf(inv) - principalBack) : 0;
   const due = !!inv?.maturityDate && inv.maturityDate <= today && !inv.closedOn;
-
-  const [kind, setKind] = React.useState<PayoutKind>(
-    source?.kind ?? startKind ?? (due ? "maturity" : "interest"),
-  );
+  const scheduled = inv && dueDate && dueDate <= today
+    ? pendingFlows({ ...inv, schedule: flows }, payouts).find((f) =>
+        f.dateKey === dueDate && f.kind === (startKind === "interest" ? "interest" : "principal"))
+    : undefined;
+  const initialKind = source?.kind ?? startKind ?? (due ? "maturity" : "interest");
+  const [kind, setKind] = React.useState<PayoutKind>(initialKind);
   const [gross, setGross] = React.useState(
-    source?.gross ?? (due || startKind ? Math.max(0, left) : 0),
+    source ? source.gross + (linked?.gross ?? 0) :
+      scheduled?.amount ?? (initialKind === "maturity" ? maturity : 0),
   );
   const [tdsText, setTdsText] = React.useState(
-    toText(source?.tds ?? 0, digits),
+    toText(source?.tds ?? (scheduled && inv ? withholding(scheduled.amount, inv.withholdingPercent) : 0), digits),
   );
   const [dateKey, setDateKey] = React.useState<DateKey>(
-    source?.dateKey ?? (due && inv?.maturityDate ? inv.maturityDate : today),
+    source?.dateKey ?? scheduled?.dateKey ?? (initialKind === "maturity" && due && inv?.maturityDate ? inv.maturityDate : today),
   );
-  const [accountId, setAccountId] = React.useState<string>(
-    payoutId
-      ? (source?.accountId ?? NONE)
-      : (inv?.fromAccountId ?? settings.default_account_id ?? NONE),
+  const [accountId, setAccountId] = React.useState<string>(() => {
+    if (source) return source.accountId ?? NONE;
+    return [inv?.autoAccountId, inv?.fromAccountId, settings.default_account_id].find((id) =>
+      accounts.some((a) => a.id === id && !a.archivedAt && a.currency === currency &&
+        a.id !== settings.investments_account_id)) ?? NONE;
+  });
+  const [interestText, setInterestText] = React.useState<string | null>(
+    source ? toText(linked?.gross ?? 0, digits) : null,
   );
+  const bondSale = kind === "sale" && (inv?.type === "bond" || inv?.type === "gsec");
+  const estimate = bondSale && inv && (inv.couponAmount || entered)
+    ? saleInterest(inv, flows, payouts, dateKey) : 0;
+  const interest = !bondSale ? 0 : interestText === null ? estimate : parseMinor(interestText, digits);
+  const gain = gross - interest - left;
+  const fmt = (n: number) => formatMoney(n, currency, { sign: "none" });
   const [note, setNote] = React.useState(source?.note ?? "");
   const [keypadOpen, setKeypadOpen] = React.useState(!payoutId);
   const [textFocused, setTextFocused] = React.useState(false);
   const entry = useAmountEntry(digits, gross, setGross);
 
   const tds = kind === "interest" ? parseMinor(tdsText, digits) : 0;
-  const disabled = gross <= 0 || Number.isNaN(tds) || tds >= gross;
+  const disabled = gross <= 0 || !Number.isFinite(tds) || tds >= gross ||
+    !Number.isFinite(interest) || interest >= gross || dateKey > today || (inv && dateKey < inv.buyDate);
 
   const close = () => {
     if (router.canDismiss()) router.dismiss();
@@ -116,6 +143,7 @@ export function PayoutForm({
       dateKey,
       gross,
       tds,
+      includedInterest: interest,
       accountId: accountId === NONE ? null : accountId,
       note,
     };
@@ -124,7 +152,10 @@ export function PayoutForm({
       else actions.investments.addPayout(investmentId, input);
     } catch (error) {
       haptic("error");
-      if (error instanceof ValidationError) return;
+      if (error instanceof ValidationError) {
+        showToast({ message: error.message, haptic: "warning" });
+        return;
+      }
       throw error;
     }
     haptic("success");
@@ -173,20 +204,25 @@ export function PayoutForm({
           ) : null
         }
       >
-        <View className="px-4">
+        {startKind || source ? null : <View className="px-4">
           <SegmentedControl
             values={KIND_SEGMENTS}
             selectedIndex={KINDS.indexOf(kind)}
             onChange={(index) => {
               const next = KINDS[index] ?? "interest";
               setKind(next);
-              if (!payoutId && (next === "maturity" || next === "sale") && gross === 0)
-                setGross(Math.max(0, left));
+              const value = next === "maturity" ? maturity : 0;
+              entry.reset(digits, value);
+              setGross(value);
             }}
             accessibilityLabel="Kind"
           />
-        </View>
+        </View>}
         <View className="h-[92px] justify-center">
+          <Text variant="footnote" tone="secondary" className="text-center">
+            {kind === "sale" ? "Total received, including interest" :
+              kind === "interest" ? "Interest before tax" : "Principal returned"}
+          </Text>
           <AmountReadout
             symbol={currencySymbol(currency)}
             value={entry.view.display}
@@ -199,14 +235,34 @@ export function PayoutForm({
             accessibilityLabel={`${kind === "interest" ? "Gross interest" : "Amount"}, ${formatMoneyForSpeech(gross, currency, { sign: "none" })}`}
           />
         </View>
+        {bondSale ? (
+          <ListGroup header="Sale breakdown" footer={
+            !Number.isFinite(interest) || (gross > 0 && interest >= gross)
+              ? "Interest must be less than the sale total."
+              : "Use the interest included in your settlement. Enter 0 if it was paid separately. The total is credited once."
+          }>
+            <FormRow label="Included interest">
+              <Input variant="inline" value={interestText ?? toText(estimate, digits)}
+                onChangeText={setInterestText} placeholder={`${currencySymbol(currency)}0`}
+                keyboardType="decimal-pad" accessibilityLabel="Interest included in sale"
+                className="h-6 min-h-0 flex-1 py-0 text-right" {...focus} />
+            </FormRow>
+            {estimate > 0 ? <ListRow label={interestText === null ? "Estimated from schedule" : "Use estimate"}
+              value={fmt(estimate)} onPress={() => setInterestText(null)} /> : null}
+            {gross > interest ? <ListRow label="Sale excluding interest" value={fmt(gross - interest)} /> : null}
+            {gross > interest ? <ListRow label={gain < 0 ? "Capital loss" : "Capital gain"} value={fmt(Math.abs(gain))} /> : null}
+          </ListGroup>
+        ) : null}
         <ListGroup
           footer={
+            dateKey > today || dateKey < inv.buyDate ? "Choose a date between purchase and today." :
+            accountId === NONE ? "No account will be credited. Choose an account above to update its balance." :
             kind === "interest"
               ? "Enter the interest before tax. The amount after tax is added to the account."
               : kind === "maturity"
-                ? "Enter the principal only; add the last interest as a separate Interest payout."
+                ? "Enter only the principal. Check the last interest payment separately."
                 : kind === "sale"
-                  ? "Enter everything you got for the sale. Anything above or below what is still invested shows as a gain or loss."
+                  ? "Saving closes this holding and stops future payouts."
                   : undefined
           }
         >
@@ -225,9 +281,10 @@ export function PayoutForm({
               />
             </FormRow>
           ) : null}
-          <FormRow label="Date">
+          <FormRow label={kind === "sale" ? "Settlement date" : "Date"}>
             <DatePicker
               value={keyToLocalMs(dateKey, 12)}
+              minimumDate={keyToLocalMs(inv.buyDate, 12)}
               mode="date"
               display="compact"
               onChange={(ms) => setDateKey(toDateKey(ms))}
@@ -258,7 +315,7 @@ export function PayoutForm({
         {payoutId ? (
           <ListGroup>
             <ListRow
-              label="Delete payout"
+              label={kind === "sale" ? "Delete sale and reopen holding" : "Delete payout"}
               destructive
               centered
               onPress={remove}

@@ -16,23 +16,18 @@ import {
 } from "@/data/hooks";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import type { UpcomingPayout } from "@/lib/investments/returns";
-import { investmentTips, type Tip } from "@/lib/investments/tips";
+import type { Tip } from "@/lib/investments/tips";
 import type { InvestmentType } from "@/db/schema";
 
 import { dateLabel, rateLabel } from "./format";
 import { MonthBars } from "./insight-cards";
 import { useBondImport } from "./use-bond-import";
 
-const COMING_UP = 3;
+import { PayoutList } from "./payout-list";
 
 const monthYear = (key: string) => {
   const { month, year } = parseKey(key);
   return `${monthShort(month)} ${year}`;
-};
-
-const dayMonth = (key: string) => {
-  const { month, day } = parseKey(key);
-  return `${day} ${monthShort(month)}`;
 };
 
 /** The Investments page of the Activity tab: what is invested, what it pays and when. Breakdowns and tools live on Details. */
@@ -43,9 +38,8 @@ export function InvestmentsPage() {
   const list = useInvestments();
   const insights = useInvestmentInsights();
   const { colors } = useTokens();
-  const [allUpcoming, setAllUpcoming] = React.useState(false);
   const [expanded, setExpanded] = React.useState<string | null>(null);
-  const currency = list[0]?.investment.currency ?? "INR";
+  const currency = insights.currency;
   const runImport = useBondImport(currency);
 
   if (list.length === 0) {
@@ -61,11 +55,11 @@ export function InvestmentsPage() {
           No investments yet
         </Text>
         <Text variant="subhead" tone="secondary" className="mt-1 text-center">
-          FDs and bonds, with every payout and tax.
+          Track bonds, deposits and their payouts.
         </Text>
         <View className="mt-8 gap-3 self-stretch">
           <Button size="lg" onPress={() => router.push("/investments/new")}>
-            Add investment
+            Add bond
           </Button>
           <Button size="lg" variant="secondary" onPress={() => void runImport()}>
             Import bond reports
@@ -82,40 +76,12 @@ export function InvestmentsPage() {
   const openInvestment = (id: string) =>
     router.push({ pathname: "/investments/[id]", params: { id } });
 
-  const received = open.reduce((sum, s) => {
-    const r = insights.returns[s.investment.id];
-    return sum + (r ? r.expectedInterest - r.interestToCome : 0);
-  }, 0);
-  const earned = received + insights.accrued;
-  const rated = open.filter((s) => s.investment.rate !== null);
-  const ratedAmount = rated.reduce((sum, s) => sum + s.investment.amount, 0);
-  const avgRate =
-    ratedAmount > 0
-      ? rated.reduce((sum, s) => sum + s.investment.amount * (s.investment.rate ?? 0), 0) / ratedAmount
-      : null;
-  const facts = [
-    avgRate !== null ? `${Number(avgRate.toFixed(2))}% average` : null,
-    insights.lastBackOn ? `all back by ${monthYear(insights.lastBackOn)}` : null,
-  ].filter(Boolean);
-
+  const received = list.reduce((sum, s) => sum + s.totals.interest - s.totals.tds, 0);
+  const next = insights.payments.find((p) => !p.payoutId && p.dateKey > today);
+  const nextAmount = next ? insights.payments.reduce((sum, p) =>
+    !p.payoutId && p.dateKey === next.dateKey ? sum + p.amount : sum, 0) : 0;
   const income = interestByMonth(insights.upcoming, today);
   const incomeTotal = income.reduce((sum, m) => sum + m.amount, 0);
-  const next = insights.upcoming.find((p) => p.kind === "interest");
-  const upcoming = mergeSameDay(insights.upcoming);
-  const shownUpcoming = allUpcoming ? upcoming : upcoming.slice(0, COMING_UP);
-
-  const tip = investmentTips({
-    investments: open.map((s) => s.investment),
-    today,
-    taxRate: insights.taxRate,
-    fmt,
-    dateLabel,
-  })[0];
-  const openTip = (t: Tip) => {
-    if (t.investmentId) openInvestment(t.investmentId);
-    else router.push("/investments/details");
-  };
-
   return (
     <ScrollView
       className="flex-1"
@@ -123,40 +89,23 @@ export function InvestmentsPage() {
       contentContainerClassName="pb-24"
     >
       <View className="px-5 pt-4">
-        <Text variant="subhead" tone="secondary">
-          Invested
-        </Text>
+        <View className="flex-row items-center justify-between">
+          <Text variant="subhead" tone="secondary">Invested</Text>
+          <Button size="sm" onPress={() => router.push("/investments/new")}>Add bond</Button>
+        </View>
         <Amount value={fmt(insights.invested)} variant="hero" className="mt-1" />
-        <Text variant="subhead" tone="secondary" numeric className="mt-2">
-          {earned > 0 ? <Text variant="subhead" tone="income" numeric>{`+${fmt(earned)} earned`}</Text> : null}
-          {earned > 0 && facts.length > 0 ? " · " : ""}
-          {facts.join(" · ")}
-        </Text>
+        <View className="mt-4 flex-row gap-3">
+          <View className="flex-1 gap-1">
+            <Text variant="footnote" tone="secondary">Net interest recorded</Text>
+            <Text variant="headline" numeric tone="income">{fmt(received)}</Text>
+          </View>
+          {next ? <View className="flex-1 gap-1">
+            <Text variant="footnote" tone="secondary">Next · {dateLabel(next.dateKey)}</Text>
+            <Text variant="headline" numeric>{fmt(nextAmount)}</Text>
+          </View> : null}
+        </View>
       </View>
-
-      {incomeTotal > 0 ? (
-        <>
-          <SectionHeader title="Income" />
-          <Card className="mx-4 rounded-[20px] px-4 pb-3 pt-3.5">
-            <View className="flex-row items-baseline justify-between pb-2">
-              <Text variant="footnote" tone="secondary">
-                {next ? `Next ${fmt(next.amount)} on ${dayMonth(next.dateKey)}` : "Interest by month"}
-              </Text>
-              <Text variant="footnote" tone="secondary" numeric>
-                {`${fmt(incomeTotal)} in 12 months`}
-              </Text>
-            </View>
-            <MonthBars
-              data={income}
-              currency={currency}
-              locale={money.locale}
-              fmt={fmt}
-              label="Interest per month for the next 12 months"
-            />
-          </Card>
-        </>
-      ) : null}
-
+      <PayoutList rows={insights.payments} fmt={fmt} />
       {open.length > 0 ? (
         <>
           <SectionHeader title="Holdings" />
@@ -189,49 +138,27 @@ export function InvestmentsPage() {
         </>
       ) : null}
 
-      {upcoming.length > 0 ? (
+      {incomeTotal > 0 ? (
         <>
-          <SectionHeader
-            title="Coming up"
-            actionLabel={upcoming.length > COMING_UP ? (allUpcoming ? "Less" : "See all") : undefined}
-            onAction={() => setAllUpcoming((v) => !v)}
-          />
-          <Card className="mx-4 overflow-hidden rounded-[20px] p-0">
-            {shownUpcoming.map((p, i) => (
-              <Pressable
-                key={`${p.investmentId}${p.dateKey}${p.kind}`}
-                role="button"
-                scale={0.98}
-                onPress={() => openInvestment(p.investmentId)}
-                className="min-h-[58px] flex-row items-center gap-3 px-4 py-3"
-              >
-                {i > 0 ? <Hairline inset={16} /> : null}
-                <Text variant="footnote" tone="secondary" numeric className="w-14">
-                  {dayMonth(p.dateKey)}
-                </Text>
-                <View className="min-w-0 flex-1">
-                  <Text variant="callout" numberOfLines={1} className="font-medium tracking-[-0.2px]">
-                    {p.name}
-                  </Text>
-                  <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
-                    {[p.kind === "interest" ? "Interest" : "Your money back", p.count > 1 ? `${p.count} buys` : ""]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                </View>
-                <Text variant="callout" numeric className="font-semibold tracking-[-0.2px]">
-                  {`+${fmt(p.amount)}`}
-                </Text>
-              </Pressable>
-            ))}
+          <SectionHeader title="Income" />
+          <Card className="mx-4 rounded-[20px] px-4 pb-3 pt-3.5">
+            <View className="flex-row items-baseline justify-between pb-2">
+              <Text variant="footnote" tone="secondary">
+                Expected interest
+              </Text>
+              <Text variant="footnote" tone="secondary" numeric>
+                {`${fmt(incomeTotal)} in 12 months`}
+              </Text>
+            </View>
+            <MonthBars
+              data={income}
+              currency={currency}
+              locale={money.locale}
+              fmt={fmt}
+              label="Interest per month for the next 12 months"
+            />
           </Card>
         </>
-      ) : null}
-
-      {tip ? (
-        <Card className="mx-4 mt-8 overflow-hidden rounded-[20px] p-0">
-          <TipRow tip={tip} onPress={() => openTip(tip)} />
-        </Card>
       ) : null}
 
       <Card className="mx-4 mt-8 overflow-hidden rounded-[20px] p-0">
@@ -246,7 +173,7 @@ export function InvestmentsPage() {
               Details
             </Text>
             <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
-              Split, tax by year, closed and import
+              Tax, closed holdings and report import
             </Text>
           </View>
           <AppIcon name="chevron.right" size={13} color={colors.textTertiary} />
@@ -267,19 +194,6 @@ function interestByMonth(upcoming: readonly UpcomingPayout[], today: DateKey) {
     if (slot) slot.amount += p.amount;
   }
   return months;
-}
-
-/** Several buys of one bond paying on the same day read as one payout. */
-function mergeSameDay(upcoming: readonly UpcomingPayout[]) {
-  const out: (UpcomingPayout & { count: number })[] = [];
-  for (const p of upcoming) {
-    const same = out.find((q) => q.name === p.name && q.dateKey === p.dateKey && q.kind === p.kind);
-    if (same) {
-      same.amount += p.amount;
-      same.count += 1;
-    } else out.push({ ...p, count: 1 });
-  }
-  return out;
 }
 
 export function Hairline({ inset }: { inset: number }) {

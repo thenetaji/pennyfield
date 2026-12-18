@@ -2,10 +2,10 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 
-import { addMonths, diffDays, monthShort, parseKey } from "@pennyfield/dates";
+import { addMonths, diffDays } from "@pennyfield/dates";
 import { formatMoney } from "@pennyfield/money";
 import { useTokens } from "@pennyfield/theme";
-import { Amount, barRight, Button, Card, ListRow, Pressable, SectionHeader, Text } from "@pennyfield/ui";
+import { Amount, barRight, Button, Card, ListRow, SectionHeader, Text } from "@pennyfield/ui";
 
 import { bondPricing } from "@/lib/investments/bond-price";
 
@@ -13,21 +13,19 @@ import { InfoTip, type GlossaryKey } from "./info-tip";
 
 import {
   useAccounts,
-  useExpectedFlows,
   useInvestment,
   useInvestmentInsights,
   useTaxContext,
   useTodayKey,
 } from "@/data/hooks";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
-import { endDate, gainClass, PAYOUT_KIND_LABELS, TYPE_LABELS } from "@/lib/investments/tax";
+import { endDate, gainClass, TYPE_LABELS } from "@/lib/investments/tax";
 
 import { dateLabel, GAIN_CLASS_LABELS, investmentLine, rateLabel, SCHEDULE_LABELS } from "./format";
-import { Hairline } from "./investments-screen";
+import { PayoutList } from "./payout-list";
 
 type Fact = { label: string; value: string | undefined; tip?: GlossaryKey; tone?: "income" | "expense" };
 
-const SHOWN_PAYOUTS = 3;
 const BOND_PRICE_SHORT = new Set(["Units", "Clean price", "Premium paid", "Discount"]);
 
 /** One investment: what went in, what comes back and when, then the terms. */
@@ -41,8 +39,6 @@ export function InvestmentDetailScreen() {
   const detail = useInvestment(id);
   const insights = useInvestmentInsights();
   const { colors } = useTokens();
-  const { flows } = useExpectedFlows(id);
-  const [allPayouts, setAllPayouts] = React.useState(false);
   const [allPricing, setAllPricing] = React.useState(false);
 
   React.useEffect(() => {
@@ -61,20 +57,16 @@ export function InvestmentDetailScreen() {
   const r = insights.returns[inv.id];
   const pct = (v: number) => `${Number(v.toFixed(2))}%`;
 
-  const tdsRate = tax.rules === "india" ? 0.1 : 0;
-  const lines = scheduleLines(flows, detail.payouts, tdsRate);
-  const ahead = lines.filter((l) => !l.received);
-  const shown = allPayouts ? lines : (ahead.length > 0 ? ahead : lines.slice(-SHOWN_PAYOUTS)).slice(0, SHOWN_PAYOUTS);
-  const paid = lines.length - ahead.length;
-
+  const payments = insights.payments.filter((p) => p.investmentId === id);
+  const net = detail.totals.interest - detail.totals.tds;
   const outcome = open
     ? r && r.interestToCome > 0
       ? { text: `+${fmt(r.interestToCome)} to come`, tone: "income" as const }
       : null
     : detail.gain !== null
       ? detail.gain < 0
-        ? { text: `${fmt(-detail.gain)} lost`, tone: "expense" as const }
-        : { text: `+${fmt(detail.gain)} earned`, tone: "income" as const }
+        ? { text: `${fmt(-detail.gain)} capital loss`, tone: "expense" as const }
+        : { text: `+${fmt(detail.gain)} capital gain`, tone: "income" as const }
       : null;
   const progress = open && end ? termProgress(inv.buyDate, end, today) : null;
 
@@ -86,7 +78,7 @@ export function InvestmentDetailScreen() {
           value: r.xirr === null ? undefined : pct(r.xirr),
         },
         {
-          label: "Earned so far",
+          label: "Accrued interest",
           value: open && r.accrued > 0 ? fmt(r.accrued) : undefined,
         },
         {
@@ -96,7 +88,7 @@ export function InvestmentDetailScreen() {
         },
         {
           label: "You get back",
-          value: r.expectedInterest > 0 ? fmt(r.totalAtMaturity) : undefined,
+          value: open && r.expectedInterest > 0 ? fmt(r.totalAtMaturity) : undefined,
         },
       ]
     : [];
@@ -212,93 +204,24 @@ export function InvestmentDetailScreen() {
         {open ? (
           <Button variant="secondary" size="sm" className="rounded-full" onPress={() => record("sale")}>
             <Text variant="subhead" className="font-medium">
-              Sold early
+              Record sale
             </Text>
           </Button>
         ) : null}
       </View>
 
-      {lines.length > 0 ? (
-        <>
-          <SectionHeader
-            title={ahead.length > 0 && !allPayouts ? "Next payouts" : "Payouts"}
-            actionLabel={lines.length > shown.length || allPayouts ? (allPayouts ? "Less" : "See all") : undefined}
-            onAction={() => setAllPayouts((v) => !v)}
-          />
-          <Card className="mx-4 overflow-hidden rounded-[20px] p-0">
-            {shown.map((l, i) => (
-              <View key={`${l.dateKey}${l.kind}`} className="min-h-[58px] flex-row items-center gap-3 px-4 py-3">
-                {i > 0 ? <Hairline inset={16} /> : null}
-                <View className="min-w-0 flex-1">
-                  <Text variant="callout" numeric className="font-medium tracking-[-0.2px]">
-                    {payoutDate(l.dateKey, today)}
-                  </Text>
-                  <Text variant="footnote" tone="secondary" className="mt-[3px]">
-                    {[l.kind === "interest" ? "Interest" : "Your money back", l.received ? "Received" : undefined]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                </View>
-                <Text
-                  variant="callout"
-                  tone={l.received ? "secondary" : "default"}
-                  numeric
-                  className="font-semibold tracking-[-0.2px]"
-                >
-                  {`+${fmt(l.net)}`}
-                </Text>
-              </View>
-            ))}
-          </Card>
-          <Text variant="footnote" tone="secondary" className="px-8 pt-2">
-            {[
-              paid > 0 ? `${paid} of ${lines.length} paid` : `${lines.length} ${lines.length === 1 ? "payout" : "payouts"}`,
-              tdsRate > 0 ? `after ${Math.round(tdsRate * 100)}% ${tdsLabel}` : undefined,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          </Text>
-        </>
-      ) : null}
-
+      <View className="mx-5 mt-4 gap-2">
+        <Text variant="subhead" tone="secondary">Net interest recorded · {fmt(net)}</Text>
+        {open && (inv.type === "bond" || inv.type === "gsec") ? (
+          <ListRow label="Auto-credit interest" chevron value={accountName(inv.autoAccountId) ?? "Set up"}
+            onPress={() => router.push({ pathname: "/investments/[id]/edit", params: { id } })} />
+        ) : null}
+      </View>
+      <PayoutList rows={payments} fmt={fmt} single />
       {returns.some((f) => f.value !== undefined) ? (
         <>
           <SectionHeader title="Returns" />
           <Card className="mx-4 overflow-hidden rounded-[20px] p-0">{facts(returns)}</Card>
-        </>
-      ) : null}
-
-      {detail.payouts.length > 0 ? (
-        <>
-          <SectionHeader title="Recorded" />
-          <Card className="mx-4 overflow-hidden rounded-[20px] p-0">
-            {detail.payouts.map((p, i) => (
-              <Pressable
-                key={p.id}
-                role="button"
-                scale={0.98}
-                onPress={() =>
-                  router.push({ pathname: "/investments/[id]/payout", params: { id: inv.id, payoutId: p.id } })
-                }
-                className="min-h-[58px] flex-row items-center gap-3 px-4 py-3"
-              >
-                {i > 0 ? <Hairline inset={16} /> : null}
-                <View className="min-w-0 flex-1">
-                  <Text variant="callout" className="font-medium tracking-[-0.2px]">
-                    {PAYOUT_KIND_LABELS[p.kind]}
-                  </Text>
-                  <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
-                    {[dateLabel(p.dateKey), p.tds > 0 ? `${tdsLabel} ${fmt(p.tds)}` : undefined, accountName(p.accountId)]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                </View>
-                <Text variant="callout" numeric className="font-semibold tracking-[-0.2px]">
-                  {fmt(p.gross)}
-                </Text>
-              </Pressable>
-            ))}
-          </Card>
         </>
       ) : null}
 
@@ -337,40 +260,6 @@ export function InvestmentDetailScreen() {
   );
 }
 
-type Line = {
-  dateKey: string;
-  kind: "interest" | "principal";
-  gross: number;
-  net: number;
-  received: boolean;
-};
-
-const MATCH_DAYS = 7;
-
-/** Expected payouts, with the recorded payout swapped in where one landed near the expected date. */
-function scheduleLines(
-  flows: readonly { dateKey: string; kind: "interest" | "principal"; amount: number }[],
-  payouts: readonly { dateKey: string; kind: string; gross: number; tds: number }[],
-  tdsRate: number,
-): Line[] {
-  const used = new Set<number>();
-  return flows.map((f) => {
-    const hit = payouts.findIndex(
-      (p, i) =>
-        !used.has(i) &&
-        (p.kind === "interest") === (f.kind === "interest") &&
-        Math.abs(diffDays(f.dateKey, p.dateKey)) <= MATCH_DAYS,
-    );
-    if (hit >= 0) {
-      used.add(hit);
-      const p = payouts[hit]!;
-      return { dateKey: p.dateKey, kind: f.kind, gross: p.gross, net: p.gross - p.tds, received: true };
-    }
-    const tds = f.kind === "interest" ? Math.round(f.amount * tdsRate) : 0;
-    return { dateKey: f.dateKey, kind: f.kind, gross: f.amount, net: f.amount - tds, received: false };
-  });
-}
-
 /** How far through its term an investment is, and what is left: "1Y 2M left". */
 function termProgress(from: string, to: string, today: string) {
   const total = Math.max(1, diffDays(from, to));
@@ -383,13 +272,6 @@ function termProgress(from: string, to: string, today: string) {
   const m = months % 12;
   const parts = y || m ? [y ? `${y}Y` : "", m ? `${m}M` : ""] : [`${days}D`];
   return { share, left: `${parts.filter(Boolean).join(" ")} left` };
-}
-
-/** "12 Mar", with the year when it isn't this year. */
-function payoutDate(key: string, today: string): string {
-  const { year, month, day } = parseKey(key);
-  const label = `${day} ${monthShort(month)}`;
-  return year === parseKey(today).year ? label : `${label} ${year}`;
 }
 
 /** Label (with its explanation, when there is one) on the left, value on the right. */

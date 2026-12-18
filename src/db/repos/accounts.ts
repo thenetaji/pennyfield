@@ -183,7 +183,9 @@ export function countAccountReferences(db: Db, id: string): number {
       ),
     )
     .get();
-  return (tx?.n ?? 0) + (rules?.n ?? 0);
+  const destinations = db.select({ n: count() }).from(investments)
+    .where(eq(investments.autoAccountId, id)).get();
+  return (tx?.n ?? 0) + (rules?.n ?? 0) + (destinations?.n ?? 0);
 }
 
 function reassignDefault(db: Db, excludingId: string): void {
@@ -267,6 +269,10 @@ function moveAccountReferences(db: Db, from: string, to: string): void {
   db.update(investments)
     .set({ fromAccountId: to })
     .where(eq(investments.fromAccountId, from))
+    .run();
+  db.update(investments)
+    .set({ autoAccountId: to })
+    .where(eq(investments.autoAccountId, from))
     .run();
   db.update(investmentPayouts)
     .set({ accountId: to })

@@ -11,7 +11,7 @@ import {
   minorDigits,
 } from "@pennyfield/money";
 import { haptic } from "@pennyfield/theme";
-import { AmountReadout, Input, ListGroup, ListRow } from "@pennyfield/ui";
+import { AmountReadout, Input, ListGroup, ListRow, Text, showToast } from "@pennyfield/ui";
 import { useRouter } from "expo-router";
 import * as React from "react";
 import { Alert, Keyboard, View } from "react-native";
@@ -20,6 +20,7 @@ import { useActions } from "@/data/actions";
 import {
   useAccounts,
   useInvestment,
+  useExpectedFlows,
   useSettings,
   useTodayKey,
 } from "@/data/hooks";
@@ -32,6 +33,7 @@ import { FormRow, PickRow } from "@/features/entry/form-row";
 import { useSheetHeader } from "@/features/entry/sheet-header";
 import { useAmountEntry } from "@/features/entry/use-amount-entry";
 import { DatePicker } from "@/features/transaction-form/date-picker";
+import { PERIOD_MONTHS } from "@/lib/investments/returns";
 import { TYPE_LABELS } from "@/lib/investments/tax";
 
 import {
@@ -104,6 +106,7 @@ export function InvestmentForm({
   const accounts = useAccounts({ includeArchived: true });
   const detail = useInvestment(mode === "edit" ? investmentId : undefined);
   const source = detail?.investment;
+  const { entered, flows } = useExpectedFlows(investmentId);
 
   const holdingId = settings.investments_account_id;
   const currency =
@@ -114,7 +117,7 @@ export function InvestmentForm({
 
   const [amount, setAmount] = React.useState(source?.amount ?? 0);
   const [name, setName] = React.useState(source?.name ?? "");
-  const [type, setType] = React.useState<InvestmentType>(source?.type ?? "fd");
+  const [type, setType] = React.useState<InvestmentType>(source?.type ?? "bond");
   const [buyDate, setBuyDate] = React.useState<DateKey>(
     source?.buyDate ?? today,
   );
@@ -125,28 +128,25 @@ export function InvestmentForm({
     source?.rate != null ? String(source.rate) : "",
   );
   const [payout, setPayout] = React.useState<InvestmentPayoutSchedule>(
-    source?.payout ?? "quarterly",
+    source?.payout ?? "monthly",
   );
   const [fromId, setFromId] = React.useState<string>(
     mode === "edit"
       ? (source?.fromAccountId ?? NONE)
-      : (settings.default_account_id ?? NONE),
+      : (accounts.find((a) => a.id === settings.default_account_id &&
+        !a.archivedAt && a.id !== holdingId && a.currency === currency)?.id ?? NONE),
   );
   const [issuer, setIssuer] = React.useState(source?.issuer ?? "");
   const [platform, setPlatform] = React.useState(source?.platform ?? "");
   const [reference, setReference] = React.useState(source?.reference ?? "");
   const [rating, setRating] = React.useState(source?.rating ?? "");
   const [listed, setListed] = React.useState(source?.listed ?? true);
-  const [closed, setClosed] = React.useState(!!source?.closedOn);
-  const [closedOn, setClosedOn] = React.useState<DateKey>(
-    source?.closedOn ?? source?.maturityDate ?? today,
-  );
   const [note, setNote] = React.useState(source?.note ?? "");
-  // Principal not yet recorded as back. Closing with some left asks what came back, so a sale isn't booked as a full loss.
-  const wasClosed = !!source?.closedOn;
-  const left = source ? Math.max(0, source.amount - (detail?.totals.principalBack ?? 0)) : 0;
-  const [backText, setBackText] = React.useState(
-    wasClosed ? "" : minorText(left || null, digits),
+  const [destination, setDestination] = React.useState<string | undefined>(
+    source ? source.autoAccountId ?? NONE : undefined,
+  );
+  const [taxText, setTaxText] = React.useState(
+    source?.withholdingPercent ? String(source.withholdingPercent) : "",
   );
   const [firstPayout, setFirstPayout] = React.useState<DateKey | null>(
     source?.firstPayoutDate ?? null,
@@ -169,29 +169,27 @@ export function InvestmentForm({
   const [accruedText, setAccruedText] = React.useState(
     minorText(source?.accruedAtBuy, digits),
   );
-  const [more, setMore] = React.useState(
-    mode === "edit" &&
-      !!(source?.name && source.name !== source.issuer) ||
-      !!(source?.platform || source?.reference || source?.rating || source?.note ||
-        source?.firstPayoutDate || source?.couponAmount || source?.redemptionAmount ||
-        source?.units || source?.faceValue || source?.cleanPrice || source?.accruedAtBuy),
-  );
+  const [more, setMore] = React.useState(false);
   const [keypadOpen, setKeypadOpen] = React.useState(mode === "new");
   const [textFocused, setTextFocused] = React.useState(false);
   const entry = useAmountEntry(digits, amount, setAmount);
 
   const rate = parseRate(rateText);
   const periodic = PERIODIC.includes(payout);
-  const coupon = periodic ? parseMinor(couponText, digits) : 0;
+  const bond = type === "bond" || type === "gsec";
+  const coupon = periodic || bond ? parseMinor(couponText, digits) : 0;
+  const canPost = bond && !source?.closedOn &&
+    (entered ? flows.some((f) => f.kind === "interest") : coupon > 0);
+  const target = destination ?? fromId;
+  const auto = canPost && target !== NONE;
+  const withholding = auto ? parseRate(taxText) ?? 0 : 0;
+  const first = firstPayout ?? addMonths(buyDate, PERIOD_MONTHS[payout] ?? 1);
   const redemption = parseMinor(redemptionText, digits);
   const bondFields = type !== "fd";
   const units = bondFields ? parseRate(unitsText) : null;
   const faceValue = bondFields ? parseMinor(faceText, digits) : 0;
   const cleanPrice = bondFields ? parseMinor(priceText, digits) : 0;
   const accruedAtBuy = bondFields ? parseSignedMinor(accruedText, digits) : 0;
-  const askBack = mode === "edit" && closed && left > 0;
-  const back = askBack ? parseMinor(backText, digits) : 0;
-  const early = !source?.maturityDate || closedOn < source.maturityDate;
   const fallbackName = issuer.trim() || TYPE_LABELS[type];
   const disabled =
     amount <= 0 ||
@@ -203,9 +201,10 @@ export function InvestmentForm({
     Number.isNaN(faceValue) ||
     Number.isNaN(cleanPrice) ||
     Number.isNaN(accruedAtBuy) ||
-    Number.isNaN(back) ||
+    !Number.isFinite(withholding) || withholding >= 100 ||
+    (bond && !issuer.trim() && !name.trim()) ||
     maturityDate < buyDate ||
-    (periodic && firstPayout !== null && firstPayout <= buyDate);
+    (!entered && periodic && firstPayout !== null && (firstPayout <= buyDate || firstPayout > maturityDate));
 
   const close = () => {
     if (router.canDismiss()) router.dismiss();
@@ -231,9 +230,12 @@ export function InvestmentForm({
       payout,
       buyDate,
       maturityDate,
-      closedOn: closed ? closedOn : null,
+      closedOn: source?.closedOn ?? null,
+      autoAccountId: auto ? target : null,
+      autoFrom: auto ? source?.autoFrom ?? today : null,
+      withholdingPercent: withholding,
       fromAccountId: fromId === NONE ? null : fromId,
-      firstPayoutDate: periodic ? firstPayout : null,
+      firstPayoutDate: periodic ? (firstPayout ?? (first > maturityDate && maturityDate > buyDate ? maturityDate : null)) : null,
       couponAmount: coupon > 0 ? coupon : null,
       redemptionAmount: redemption > 0 ? redemption : null,
       units: units !== null && units > 0 ? units : null,
@@ -245,19 +247,13 @@ export function InvestmentForm({
     try {
       if (mode === "edit" && investmentId) {
         actions.investments.update(investmentId, input);
-        if (back > 0)
-          actions.investments.addPayout(investmentId, {
-            kind: early ? "sale" : "maturity",
-            dateKey: closedOn,
-            gross: back,
-            tds: 0,
-            accountId: fromId === NONE ? null : fromId,
-            note: "",
-          });
       } else actions.investments.create(input);
     } catch (error) {
       haptic("error");
-      if (error instanceof ValidationError) return;
+      if (error instanceof ValidationError) {
+        showToast({ message: error.message, haptic: "warning" });
+        return;
+      }
       throw error;
     }
     haptic("success");
@@ -285,7 +281,7 @@ export function InvestmentForm({
   };
 
   const header = useSheetHeader({
-    title: mode === "edit" ? "Edit investment" : "New investment",
+    title: mode === "edit" ? "Edit investment" : bond ? "Add bond" : "New investment",
     onCancel: close,
     onSave: save,
     saveDisabled: disabled,
@@ -302,7 +298,7 @@ export function InvestmentForm({
           (!a.archivedAt || a.id === fromId),
       )
       .map((a) => ({ value: a.id, label: a.name })),
-    { value: NONE, label: "None" },
+    { value: NONE, label: "Already invested" },
   ];
   const fromLabel =
     accountOptions.find((o) => o.value === fromId)?.label ?? "None";
@@ -323,6 +319,7 @@ export function InvestmentForm({
         }
       >
         <View className="h-[92px] justify-center">
+          <Text variant="footnote" tone="secondary" className="text-center">Total amount paid</Text>
           <AmountReadout
             symbol={currencySymbol(currency)}
             value={entry.view.display}
@@ -335,7 +332,7 @@ export function InvestmentForm({
             accessibilityLabel={`Amount invested, ${formatMoneyForSpeech(amount, currency, { sign: "none" })}`}
           />
         </View>
-        <ListGroup>
+        <ListGroup header="Purchase" footer={fromId === NONE ? "No money will be deducted from an account." : undefined}>
           <PickRow
             label="Type"
             value={TYPE_LABELS[type]}
@@ -343,65 +340,84 @@ export function InvestmentForm({
             selected={type}
             onSelect={setType}
           />
-          <TextRow
-            label={type === "fd" ? "Bank" : "Issuer"}
-            value={issuer}
-            onChange={setIssuer}
-            placeholder="Name"
-            focus={focus}
-          />
-          <TextRow
-            label={type === "fd" ? "Rate" : "Yield (YTM)"}
-            value={rateText}
-            onChange={setRateText}
-            placeholder="% a year"
-            keyboardType="decimal-pad"
-            focus={focus}
-          />
-          <PickRow
-            label="Interest paid"
-            value={SCHEDULE_LABELS[payout]}
-            options={SCHEDULES.map((s) => ({
-              value: s,
-              label: SCHEDULE_LABELS[s],
-            }))}
-            selected={payout}
-            onSelect={setPayout}
-          />
+          <TextRow label={type === "fd" ? "Bank" : "Issuer"} value={issuer}
+            onChange={(value) => {
+              if (name === issuer) setName(value);
+              setIssuer(value);
+            }}
+            placeholder={name || "Name"} focus={focus} />
+          <PickRow label="Paid from" value={fromLabel} options={accountOptions}
+            selected={fromId} onSelect={setFromId} />
           <FormRow label="Bought">
-            <DatePicker
-              value={noon(buyDate)}
-              mode="date"
-              display="compact"
-              onChange={(ms) => setBuyDate(toDateKey(ms))}
-            />
+            <DatePicker value={noon(buyDate)} mode="date" display="compact"
+              onChange={(ms) => setBuyDate(toDateKey(ms))} />
           </FormRow>
-          <FormRow label={type === "fd" ? "Matures" : "Matures or sells"}>
-            <DatePicker
-              value={noon(maturityDate)}
-              mode="date"
-              display="compact"
-              minimumDate={noon(buyDate)}
-              onChange={(ms) => setMaturityDate(toDateKey(ms))}
-            />
+          <FormRow label="Matures">
+            <DatePicker value={noon(maturityDate)} mode="date" display="compact"
+              minimumDate={noon(buyDate)} onChange={(ms) => setMaturityDate(toDateKey(ms))} />
           </FormRow>
-          <PickRow
-            label="Paid from"
-            value={fromLabel}
-            options={accountOptions}
-            selected={fromId}
-            onSelect={setFromId}
-          />
+        </ListGroup>
+        <ListGroup header="Payouts" footer={
+          !entered && periodic && firstPayout && (firstPayout <= buyDate || firstPayout > maturityDate)
+            ? "Choose a first payout after purchase and by maturity."
+            : withholding >= 100 || !Number.isFinite(withholding)
+              ? "Enter a withholding rate from 0 to less than 100%."
+              : auto
+                ? "Pennyfield records interest from today, less any tax you enter. Missed dates are added when you open the app. Check against your statement."
+                : bond && !canPost && !source?.closedOn
+                  ? "Enter the interest per payment or add an issuer schedule to enable automatic credits."
+                  : undefined
+        }>
+          {entered ? (
+            <ListRow label="Issuer schedule" value={`${flows.length} payments`} />
+          ) : (
+            <PickRow label="Interest paid" value={SCHEDULE_LABELS[payout]}
+              options={SCHEDULES.filter((s) => !bond || s !== "cumulative" || s === payout)
+                .map((s) => ({ value: s, label: SCHEDULE_LABELS[s] }))}
+              selected={payout} onSelect={setPayout} />
+          )}
+          {!bond ? (
+            <TextRow label="Annual rate" value={rateText} onChange={setRateText}
+              placeholder="% a year" keyboardType="decimal-pad" focus={focus} />
+          ) : null}
+          {!entered && periodic ? (
+            <FormRow label="First payout">
+              <DatePicker value={noon(first > maturityDate && !firstPayout ? maturityDate : first)}
+                mode="date" display="compact" minimumDate={noon(addDays(buyDate, 1))}
+                onChange={(ms) => setFirstPayout(toDateKey(ms))} />
+            </FormRow>
+          ) : null}
+          {!entered && (periodic || bond) ? (
+            <TextRow label="Interest per payout" value={couponText} onChange={setCouponText}
+              placeholder={`${currencySymbol(currency)}0`} keyboardType="decimal-pad" focus={focus} />
+          ) : null}
+          {!entered ? (
+            <TextRow label={type === "fd" ? "Maturity amount" : "Principal back"}
+              value={redemptionText} onChange={setRedemptionText}
+              placeholder={units && faceValue ? "Face value" : "Amount paid"}
+              keyboardType="decimal-pad" focus={focus} />
+          ) : null}
+          {canPost ? (
+            <PickRow label="Auto-credit to"
+              value={accounts.find((a) => a.id === target && !a.archivedAt)?.name ?? "Off"}
+              options={[...accountOptions.filter((o) => o.value !== NONE && !accounts.find((a) => a.id === o.value)?.archivedAt),
+                { value: NONE, label: "Off" }]}
+              selected={target} onSelect={setDestination} />
+          ) : null}
+          {auto ? (
+            <TextRow label="Tax withheld" value={taxText} onChange={setTaxText}
+              placeholder="0%" keyboardType="decimal-pad" focus={focus} />
+          ) : null}
         </ListGroup>
         {more ? (
-          <ListGroup header="More details">
-            <TextRow
-              label="Name"
-              value={name}
-              onChange={setName}
-              placeholder={fallbackName}
-              focus={focus}
-            />
+          <ListGroup header="Optional details">
+            <ListRow label="Hide details" onPress={() => setMore(false)} />
+            <TextRow label="Display name" value={name} onChange={setName}
+              placeholder={fallbackName} focus={focus} />
+            {bond ? (
+              <TextRow label="Yield to maturity" value={rateText} onChange={setRateText}
+                placeholder="% a year" keyboardType="decimal-pad" focus={focus} />
+            ) : null}
             <TextRow
               label="Platform"
               value={platform}
@@ -429,44 +445,6 @@ export function InvestmentForm({
                 onSwitchChange={setListed}
               />
             )}
-            {periodic ? (
-              <ListRow
-                label="Set first payout date"
-                switchValue={firstPayout !== null}
-                onSwitchChange={(on) =>
-                  setFirstPayout(on ? addMonths(buyDate, 1) : null)
-                }
-              />
-            ) : null}
-            {periodic && firstPayout ? (
-              <FormRow label="First payout">
-                <DatePicker
-                  value={noon(firstPayout)}
-                  mode="date"
-                  display="compact"
-                  minimumDate={noon(addDays(buyDate, 1))}
-                  onChange={(ms) => setFirstPayout(toDateKey(ms))}
-                />
-              </FormRow>
-            ) : null}
-            {periodic ? (
-              <TextRow
-                label="Interest per payout"
-                value={couponText}
-                onChange={setCouponText}
-                placeholder={`${currencySymbol(currency)}0`}
-                keyboardType="decimal-pad"
-                focus={focus}
-              />
-            ) : null}
-            <TextRow
-              label={type === "fd" ? "Maturity amount" : "Amount back"}
-              value={redemptionText}
-              onChange={setRedemptionText}
-              placeholder={`${currencySymbol(currency)}0`}
-              keyboardType="decimal-pad"
-              focus={focus}
-            />
             {bondFields ? (
               <>
                 <TextRow
@@ -509,42 +487,6 @@ export function InvestmentForm({
             <ListRow label="More details" chevron onPress={() => setMore(true)} />
           </ListGroup>
         )}
-        {mode === "edit" ? (
-          <ListGroup
-            footer={
-              askBack
-                ? `Enter what you received for the ${type === "fd" ? "deposit" : "bonds"}, without interest; add interest as an Interest payout. Anything below what you invested counts as a loss.`
-                : undefined
-            }
-          >
-            <ListRow
-              label={type === "fd" ? "Fully paid back" : "Sold or fully paid back"}
-              switchValue={closed}
-              onSwitchChange={setClosed}
-            />
-            {closed ? (
-              <FormRow label="On">
-                <DatePicker
-                  value={noon(closedOn)}
-                  mode="date"
-                  display="compact"
-                  minimumDate={noon(buyDate)}
-                  onChange={(ms) => setClosedOn(toDateKey(ms))}
-                />
-              </FormRow>
-            ) : null}
-            {askBack ? (
-              <TextRow
-                label={early ? "Sale amount" : "Amount back"}
-                value={backText}
-                onChange={setBackText}
-                placeholder={`${currencySymbol(currency)}0`}
-                keyboardType="decimal-pad"
-                focus={focus}
-              />
-            ) : null}
-          </ListGroup>
-        ) : null}
         {mode === "edit" ? (
           <ListGroup>
             <ListRow

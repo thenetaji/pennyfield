@@ -17,7 +17,8 @@ import {
   type TaxYearSummary,
 } from "@/lib/investments/tax";
 import type { Db } from "@/db/types";
-import type { InvestmentType } from "@/db/schema";
+import { autoCredit, hasCoupon, pendingFlows, withholding } from "@/lib/investments/payouts";
+import type { PayoutKind, InvestmentType } from "@/db/schema";
 import {
   afterTax,
   cashFlows,
@@ -115,6 +116,20 @@ export interface PortfolioInsights {
   xirr: number | null;
   returns: Record<string, InvestmentReturns>;
   upcoming: UpcomingPayout[];
+  payments: {
+    key: string;
+    dateKey: string;
+    name: string;
+    investmentId: string;
+    payoutId?: string;
+    kind: PayoutKind;
+    amount: number;
+    accountId: string | null;
+    automatic?: boolean;
+    tds?: number;
+    saleInterest?: boolean;
+    estimate?: boolean;
+  }[];
   ladder: { months: { key: DateKey; amount: number }[]; later: number };
   interestMonths: { key: DateKey; amount: number }[];
   tds: TdsWarning[];
@@ -159,11 +174,24 @@ function readInsights(db: Db, today: DateKey): PortfolioInsights {
   const slab = getSetting(db, "tax_slab_percent");
   const taxRate = slab === null ? null : effectiveSlab(slab, rules);
   const returns: Record<string, InvestmentReturns> = {};
+  const payments: PortfolioInsights["payments"] = [];
   let invested = 0;
   let accrued = 0;
   let interestToCome = 0;
   for (const inv of investments) {
     const own = payouts.filter((p) => p.investmentId === inv.id);
+    const common = { investmentId: inv.id, name: inv.name };
+    for (const p of own)
+      payments.push({ ...common, key: p.id, payoutId: p.saleId ?? p.id, saleInterest: !!p.saleId,
+        dateKey: p.dateKey, amount: p.gross - p.tds, tds: p.tds, kind: p.kind,
+        accountId: p.accountId, automatic: p.automatic });
+    for (const f of pendingFlows(inv, own)) {
+      const accountId = autoCredit(inv, f);
+      payments.push({ ...common, key: inv.id + f.dateKey + f.kind,
+        dateKey: f.dateKey, accountId, estimate: f.kind === "interest" && !hasCoupon(inv),
+        kind: f.kind === "principal" && f.dateKey === inv.maturityDate ? "maturity" : f.kind,
+        amount: f.amount - (accountId ? withholding(f.amount, inv.withholdingPercent) : 0) });
+    }
     const r = investmentReturns(inv, own, today);
     returns[inv.id] = r;
     if (inv.closedOn) continue;
@@ -196,6 +224,7 @@ function readInsights(db: Db, today: DateKey): PortfolioInsights {
     types.set(inv.type, t);
   }
   return {
+    payments: payments.sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.name.localeCompare(b.name)),
     interestByYear: [...years.entries()].sort((a, b) => a[0] - b[0]).map(([year, amount]) => ({ year, amount })),
     totalBack,
     lastBackOn,

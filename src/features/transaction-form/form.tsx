@@ -354,7 +354,6 @@ function TransactionForm({
     const current = get();
     return !!(
       current.memo ||
-      current.tagIds.length ||
       current.receipts.length ||
       current.repeat ||
       linkedRule
@@ -861,9 +860,6 @@ function TransactionForm({
   const cardBorder = { borderWidth: 1, borderColor: colors.border };
   const detailSummary = [
     draft.memo.trim() ? "Note" : null,
-    draft.tagIds.length
-      ? `${draft.tagIds.length} ${draft.tagIds.length === 1 ? "tag" : "tags"}`
-      : null,
     draft.receipts.length
       ? `${draft.receipts.length} ${draft.receipts.length === 1 ? "receipt" : "receipts"}`
       : null,
@@ -1221,6 +1217,45 @@ function TransactionForm({
                   />
                 )}
               </View>
+              {isLend ? null : (
+                <>
+                  <Hairline />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerClassName="items-center gap-2 px-4 py-2.5"
+                    accessibilityLabel="Tags"
+                  >
+                    {allTags.map((tag) => {
+                      const on = draft.tagIds.includes(tag.id);
+                      return (
+                        <FormChip
+                          key={tag.id}
+                          label={`#${tag.name}`}
+                          selected={on}
+                          onPress={() =>
+                            get().patch({
+                              tagIds: on
+                                ? draft.tagIds.filter((id) => id !== tag.id)
+                                : [...draft.tagIds, tag.id],
+                            })
+                          }
+                          accessibilityLabel={`Tag ${tag.name}, ${on ? "on" : "off"}`}
+                        />
+                      );
+                    })}
+                    <FormChip
+                      label={
+                        allTags.length === 0 ? "Add tags" : "Edit tags"
+                      }
+                      icon={allTags.length === 0 ? "tag" : "plus"}
+                      onPress={() => router.push("/transaction/tags")}
+                      accessibilityLabel="Create or manage tags"
+                    />
+                  </ScrollView>
+                </>
+              )}
               <Hairline />
 
               <View className="flex-row flex-wrap items-center gap-3 px-4 py-3">
@@ -1264,7 +1299,7 @@ function TransactionForm({
               <Pressable
                 role="button"
                 accessibilityLabel={
-                  detailsOpen ? "Hide details" : "Add details"
+                  detailsOpen ? "Hide details" : "More details"
                 }
                 accessibilityState={{ expanded: detailsOpen }}
                 onPress={() => {
@@ -1275,7 +1310,7 @@ function TransactionForm({
               >
                 <View className="min-w-0 flex-1 gap-1">
                   <Text variant="callout">
-                    {detailsOpen ? "Details" : "Add details"}
+                    {detailsOpen ? "Details" : "More details"}
                   </Text>
                   {!detailsOpen && detailSummary ? (
                     <Text variant="footnote" tone="secondary">
@@ -1343,42 +1378,6 @@ function TransactionForm({
                       />
                     ) : null}
                   </View>
-                  {isLend ? null : (
-                    <>
-                      <Hairline />
-                      <View
-                        className="flex-row flex-wrap items-center gap-3 px-4 py-3"
-                        accessibilityLabel="Tags"
-                      >
-                        {allTags.map((tag) => {
-                          const on = draft.tagIds.includes(tag.id);
-                          return (
-                            <FormChip
-                              key={tag.id}
-                              label={`#${tag.name}`}
-                              selected={on}
-                              onPress={() =>
-                                get().patch({
-                                  tagIds: on
-                                    ? draft.tagIds.filter((id) => id !== tag.id)
-                                    : [...draft.tagIds, tag.id],
-                                })
-                              }
-                              accessibilityLabel={`Tag ${tag.name}, ${on ? "on" : "off"}`}
-                            />
-                          );
-                        })}
-                        <FormChip
-                          label={
-                            allTags.length === 0 ? "Add tags" : "Edit tags"
-                          }
-                          icon={allTags.length === 0 ? "tag" : "plus"}
-                          onPress={() => router.push("/transaction/tags")}
-                          accessibilityLabel="Create or manage tags"
-                        />
-                      </View>
-                    </>
-                  )}
                   <Hairline />
                   <Input
                     ref={memoInput}
