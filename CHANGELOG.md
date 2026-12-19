@@ -2,6 +2,11 @@
 
 All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.10.3] - 2026-12-19
+
+### Fixed
+- **Insights, All time:** with Archive on, All time now starts after the archive instead of listing archived financial years with 0. Its monthly pace counts from that start, and picking an archived year directly still shows it.
+
 ## [0.10.2] - 2026-12-19
 
 ### Fixed

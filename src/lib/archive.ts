@@ -18,6 +18,15 @@ export function archiveCutoff(setting: ArchiveSetting, today: DateKey, fyStartMo
   return setting;
 }
 
+/** The first day All time covers: the first entry, but never inside the archive. */
+export function allTimeStart(firstEntry: DateKey | null, cutoff: DateKey | null, today: DateKey): DateKey {
+  const since = firstEntry && firstEntry < today ? firstEntry : today;
+  if (!cutoff) return since;
+  const after = addDays(cutoff, 1);
+  if (after <= since) return since;
+  return after < today ? after : today;
+}
+
 /** "Apr–Mar" for a financial year starting in April. */
 export function yearSpan(startMonth: number): string {
   const end = startMonth === 1 ? 12 : startMonth - 1;

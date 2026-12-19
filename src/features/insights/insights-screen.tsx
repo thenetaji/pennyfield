@@ -59,6 +59,10 @@ import {
   type BreakdownBy,
   type InsightsScope,
 } from "@/lib/insights";
+import {
+  allTimeStart,
+  archiveCutoff,
+} from "@/lib/archive";
 import type { BreakdownSlice } from "@/data/hooks";
 
 import { AnalyzerSection } from "./analyzer-section";
@@ -244,7 +248,8 @@ export default function InsightsScreen() {
   );
 
   const firstDay = useFirstEntryDay();
-  const allFrom = firstDay && firstDay < today ? firstDay : today;
+  const cutoff = archiveCutoff(settings.archived_through, today, taxStart);
+  const allFrom = allTimeStart(firstDay, cutoff, today);
   const period = periodOf(
     view.all ? { ...view, type: "custom", custom: { from: allFrom, to: today } } : view,
     periodSettings,
@@ -304,8 +309,14 @@ export default function InsightsScreen() {
       spans.push(y);
       y = periodFor("year", addMonths(y.from, 12), periodSettings);
     }
-    const rows = monthlyTotals(lines.lines, spans, lines.ctx).map((t, i) => {
-      const span = spans[i]!;
+    const totals = monthlyTotals(lines.lines, spans, lines.ctx);
+    const first = totals.findIndex(
+      (t, i) => spans[i]!.from >= allFrom || t.income > 0 || t.spent > 0,
+    );
+    const shownSpans = first < 0 ? [] : spans.slice(first);
+    const shownTotals = first < 0 ? [] : totals.slice(first);
+    const rows = shownTotals.map((t, i) => {
+      const span = shownSpans[i]!;
       return {
         key: t.key,
         label: periodLabel(span),
@@ -315,7 +326,7 @@ export default function InsightsScreen() {
         current: span.to >= today,
       };
     });
-    const perCategory = spans.map((span) => totalsByCategory(lines.lines, "expense", span, lines.ctx));
+    const perCategory = shownSpans.map((span) => totalsByCategory(lines.lines, "expense", span, lines.ctx));
     return rows.map((row, i): YearRow => {
       const before = rows[i - 1];
       if (!before) return row;
