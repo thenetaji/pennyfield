@@ -47,7 +47,7 @@ export function BondImportPreview() {
       {names.length ? <Text variant="footnote" tone="secondary">{names.join(", ")}</Text> : null}
       {error ? <Text tone="warning">{error}</Text> : null}
       {!error && books && !valid.length ? <Text tone="warning">
-        No complete bond purchases found. Try the investment report alongside holdings and cashflow reports.
+        No complete bond purchases found. Share all your Stable Bonds reports together, or a Wint Wealth master report.
       </Text> : null}
       {valid.length ? <Text variant="subhead" tone="secondary">
         {valid.length} bond{valid.length === 1 ? "" : "s"} ready to import{skipped ? ` · ${skipped} incomplete` : ""}. Review before adding.

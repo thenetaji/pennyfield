@@ -45,17 +45,36 @@ const FREQUENCIES: Record<string, InvestmentPayoutSchedule> = {
 
 /** Drops repeats of the same payout, from overlapping or twice-picked reports. */
 function uniquePayouts(payouts: StablePayout[]): StablePayout[] {
-  const seen = new Set<string>();
-  return payouts
-    .filter((p) => p.gross > 0)
-    .filter((p) => {
-      const id = `${p.dateKey}|${p.kind}|${p.gross}`;
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    })
-    .sort((x, y) => x.dateKey.localeCompare(y.dateKey) || x.kind.localeCompare(y.kind));
+  const byEvent = new Map<string, StablePayout>();
+  for (const p of payouts) {
+    if (!(p.gross > 0)) continue;
+    const id = `${p.dateKey}|${p.kind}|${p.gross.toFixed(6)}`;
+    const seen = byEvent.get(id);
+    // One report may know the TDS withheld where another gives only the gross amount.
+    if (!seen || p.tds > seen.tds)
+      byEvent.set(id, { ...p, net: p.gross - p.tds });
+  }
+  return [...byEvent.values()].sort(
+    (x, y) => x.dateKey.localeCompare(y.dateKey) || x.kind.localeCompare(y.kind),
+  );
 }
+
+/** Records a sale, preferring the full proceeds when reports quote clean and dirty values. */
+function setSell(bond: StableBond, date: DateKey, gross: number) {
+  bond.sellDate = !bond.sellDate || date < bond.sellDate ? date : bond.sellDate;
+  if (!(gross > 0)) return;
+  const at = bond.payouts.findIndex((p) => p.kind === "principal" && p.dateKey === date);
+  if (at < 0) {
+    bond.payouts.push({ dateKey: date, kind: "principal", gross, tds: 0, net: gross });
+  } else if (gross > bond.payouts[at]!.gross) {
+    bond.payouts[at] = { dateKey: date, kind: "principal", gross, tds: 0, net: gross };
+  }
+}
+
+const ISIN_RE = /^IN[A-Z0-9]{10}$/;
+const isIsin = (value: string | undefined) => ISIN_RE.test((value ?? "").trim().toUpperCase());
+const displayName = (value: string | undefined) =>
+  clean(value).replace(/\s+[A-Za-z]{3}'\d{2}$/, "").trim();
 
 export const STABLE_PLATFORM = "Stable Bonds";
 export const WINT_PLATFORM = "Wint Wealth";
@@ -135,25 +154,6 @@ function columns(header: string[]): Map<string, number> {
 function cellAt(row: string[], cols: Map<string, number>, name: string) {
   const i = cols.get(name) ?? cols.get(headerKey(name));
   return i === undefined ? undefined : row[i];
-}
-
-type Kind = "investment" | "holdings" | "cashflow";
-
-function reportKind(rows: string[][]): Kind | null {
-  const head = rows.slice(0, 40);
-  for (const row of head) {
-    for (const cell of row) {
-      const title = headerKey(cell);
-      if (title === "consolidated investment report") return "investment";
-      if (title === "holdings report") return "holdings";
-      if (title === "upcoming cashflow") return "cashflow";
-    }
-  }
-  const headers = head.map((r) => r.map(headerKey));
-  if (headers.some((r) => r.includes("date") && r.includes("isin") && r.includes("transaction type"))) return "investment";
-  if (headers.some((r) => r.includes("isin") && r.includes("security name"))) return "holdings";
-  if (headers.some((r) => r.includes("date") && r.includes("payout type") && r.includes("isin"))) return "cashflow";
-  return null;
 }
 
 /** Rows after the first header row containing both `first` and `also`. */
@@ -243,10 +243,7 @@ export function parseWintReport(books: string[][][][]): StableBond[] {
           const interest = num(cellAt(row, flows.cols, "interest paid (before tds deduction)")) ?? 0;
           const tds = num(cellAt(row, flows.cols, "tds")) ?? 0;
           const sell = num(cellAt(row, flows.cols, "sell value")) ?? 0;
-          if (type.includes("sell") && sell > 0) {
-            bond.sellDate = date;
-            bond.payouts.push({ dateKey: date, kind: "principal", gross: sell, tds: 0, net: sell });
-          }
+          if (type.includes("sell") && sell > 0) setSell(bond, date, sell);
           if (interest > 0)
             bond.payouts.push({ dateKey: date, kind: "interest", gross: interest, tds, net: interest - tds });
           if (principal > 0)
@@ -269,6 +266,18 @@ export function parseWintReport(books: string[][][][]): StableBond[] {
           bond.frequency ??=
             FREQUENCIES[lower(cellAt(row, held.cols, "interest repayment type")).replace(/-/g, " ")];
         }
+        continue;
+      }
+      const sold = table(rows, "bond name", "sold amount");
+      if (sold) {
+        for (const row of sold.body) {
+          const isin = isinOf(row, sold.cols);
+          const date = parseStableDate(cellAt(row, sold.cols, "date"));
+          const amount = num(cellAt(row, sold.cols, "sold amount"));
+          if (!isin || !date) continue;
+          const bond = bondFor(isin, clean(cellAt(row, sold.cols, "bond name")) || isin);
+          setSell(bond, date, amount ?? 0);
+        }
       }
     }
   return [...bonds.values()].map((b) => ({
@@ -281,88 +290,322 @@ const clean = (cell: string | undefined) => (cell ?? "").replace(/\s+/g, " ").tr
 
 export function parseStableReports(sheets: string[][][][]): StableBond[] {
   const bonds = new Map<string, StableBond>();
-  const bondFor = (isin: string, name: string) => {
+  const strongNames = new Set<string>();
+  const bondFor = (isin: string, rawName = "", strong = false) => {
     let bond = bonds.get(isin);
+    const title = displayName(rawName);
     if (!bond) {
-      bond = { isin, platform: STABLE_PLATFORM, name, issuer: name, payouts: [] };
+      bond = {
+        isin,
+        platform: STABLE_PLATFORM,
+        name: title || isin,
+        issuer: title || isin,
+        payouts: [],
+      };
       bonds.set(isin, bond);
+      if (title && strong) strongNames.add(isin);
+      return bond;
+    }
+    if (title) {
+      if (strong) {
+        bond.name = bond.issuer = title;
+        strongNames.add(isin);
+      } else if (!strongNames.has(isin) && bond.name === isin) {
+        bond.name = bond.issuer = title;
+      }
     }
     return bond;
   };
-  const named = new Set<string>();
+  // Which report supplied the purchase position; fallback reports only fill when it is missing.
+  const positionSource = new Map<string, string>();
+  const claimPosition = (isin: string, source: string) => {
+    const current = positionSource.get(isin);
+    if (!current) {
+      positionSource.set(isin, source);
+      return true;
+    }
+    return current === source;
+  };
+  const seenBuys = new Set<string>();
+  const seenFallbackBuys = new Set<string>();
+  const seenCapitalBuys = new Set<string>();
   const priced = new Map<string, { units: number; cost: number }>();
+  const addPrice = (isin: string, bond: StableBond, units: number | undefined, price: number | undefined) => {
+    if (units === undefined || units <= 0 || price === undefined) return;
+    const before = priced.get(isin) ?? { units: 0, cost: 0 };
+    const next = { units: before.units + units, cost: before.cost + price * units };
+    priced.set(isin, next);
+    bond.price = next.cost / next.units;
+  };
+  const pushInterest = (bond: StableBond, date: DateKey, gross: number, tds = 0) => {
+    if (gross > 0)
+      bond.payouts.push({ dateKey: date, kind: "interest", gross, tds, net: gross - tds });
+  };
+  const pushPrincipal = (bond: StableBond, date: DateKey, gross: number) => {
+    if (gross > 0)
+      bond.payouts.push({ dateKey: date, kind: "principal", gross, tds: 0, net: gross });
+  };
 
-  for (const workbook of sheets) {
-    for (const rows of workbook) {
-      const kind = reportKind(rows);
-      if (kind === "investment") {
-        const t = table(rows, "date", "isin");
-        if (!t) continue;
-        for (const row of t.body) {
-          const isin = (cellAt(row, t.cols, "isin") ?? "").trim();
-          const date = parseStableDate(cellAt(row, t.cols, "date"));
-          if (!isin || !date) continue;
-          if (!lower(cellAt(row, t.cols, "transaction type")).startsWith("buy")) continue;
-          const bond = bondFor(isin, (cellAt(row, t.cols, "bond name") ?? "").trim() || isin);
-          const title = (cellAt(row, t.cols, "bond name") ?? "").trim();
-          if (title) {
-            bond.name = bond.issuer = title;
-            named.add(isin);
-          }
+  /** Buy/Sell transaction tables in the consolidated investment report. */
+  const scanTransactions = (rows: string[][]) => {
+    for (let h = 0; h < rows.length; h++) {
+      const keys = (rows[h] ?? []).map(headerKey);
+      if (!(keys.includes("date") && keys.includes("isin") && keys.includes("transaction type"))) continue;
+      if (!keys.some((k) => k.startsWith("quantity"))) continue;
+      const cols = columns(rows[h]!);
+      for (let i = h + 1; i < rows.length; i++) {
+        const row = rows[i] ?? [];
+        const date = parseStableDate(cellAt(row, cols, "date"));
+        if (!date) break;
+        const isin = (cellAt(row, cols, "isin") ?? "").trim().toUpperCase();
+        if (!isIsin(isin)) break;
+        const type = lower(cellAt(row, cols, "transaction type"));
+        if (type.startsWith("buy")) {
+          const bond = bondFor(isin, cellAt(row, cols, "bond name"), true);
+          positionSource.set(isin, "investment");
+          const units = num(cellAt(row, cols, "quantity (units)"));
+          const invested = num(cellAt(row, cols, "invested amount (inr)"));
+          const id = `${isin}|${date}|${units}|${invested}`;
+          if (seenBuys.has(id)) continue;
+          seenBuys.add(id);
           // A second buy of the same ISIN adds to the position.
           bond.buyDate = bond.buyDate && bond.buyDate < date ? bond.buyDate : date;
-          const units = num(cellAt(row, t.cols, "quantity (units)"));
-          const invested = num(cellAt(row, t.cols, "invested amount (inr)"));
           if (units !== undefined) bond.units = (bond.units ?? 0) + units;
           if (invested !== undefined) bond.invested = (bond.invested ?? 0) + invested;
-          const price = num(cellAt(row, t.cols, "price / unit (inr)"));
-          const accrued = num(cellAt(row, t.cols, "accrued at buy (inr)"));
-          if (price !== undefined && units !== undefined && units > 0) {
-            const before = priced.get(isin) ?? { units: 0, cost: 0 };
-            const next = { units: before.units + units, cost: before.cost + price * units };
-            priced.set(isin, next);
-            bond.price = next.cost / next.units;
-          }
+          addPrice(isin, bond, units, num(cellAt(row, cols, "price / unit (inr)")));
+          const accrued = num(cellAt(row, cols, "accrued at buy (inr)"));
           if (accrued !== undefined) bond.accrued = (bond.accrued ?? 0) + accrued;
-          bond.ytm = num(cellAt(row, t.cols, "ytm (%)")) ?? bond.ytm;
-          bond.faceValue = num(cellAt(row, t.cols, "face value (inr)")) ?? bond.faceValue;
-        }
-      } else if (kind === "holdings") {
-        const t = table(rows, "isin", "security name");
-        if (!t) continue;
-        for (const row of t.body) {
-          const isin = (cellAt(row, t.cols, "isin") ?? "").trim();
-          const maturity = parseStableDate(cellAt(row, t.cols, "maturity"));
-          if (!isin || !maturity) continue;
-          const security = (cellAt(row, t.cols, "security name") ?? "")
-            .replace(/\s+[A-Za-z]{3}'\d{2}$/, "")
-            .trim();
-          const bond = bondFor(isin, security || isin);
-          if (!named.has(isin) && security) bond.name = bond.issuer = security;
-          bond.maturityDate = maturity;
-        }
-      } else if (kind === "cashflow") {
-        const t = table(rows, "date", "payout type");
-        if (!t) continue;
-        for (const row of t.body) {
-          const date = parseStableDate(cellAt(row, t.cols, "date") ?? row[0]);
-          if (!date) break;
-          const isin = (cellAt(row, t.cols, "isin") ?? "").trim();
-          if (!isin) continue;
-          const bond = bondFor(isin, (cellAt(row, t.cols, "bond name") ?? "").trim() || isin);
-          const type = lower(cellAt(row, t.cols, "payout type"));
-          const principal = num(cellAt(row, t.cols, "principal (inr)")) ?? 0;
-          const interest = num(cellAt(row, t.cols, "interest before tds (inr)")) ?? 0;
-          const tds = num(cellAt(row, t.cols, "tds (inr)")) ?? 0;
-          if (type === "auto-sell") bond.sellDate = date;
-          if (type === "interest" || interest > 0)
-            bond.payouts.push({ dateKey: date, kind: "interest", gross: interest, tds, net: interest - tds });
-          if (type !== "interest" && principal > 0)
-            bond.payouts.push({ dateKey: date, kind: "principal", gross: principal, tds: 0, net: principal });
+          bond.ytm = num(cellAt(row, cols, "ytm (%)")) ?? bond.ytm;
+          bond.faceValue = num(cellAt(row, cols, "face value (inr)")) ?? bond.faceValue;
+        } else if (type.startsWith("sell")) {
+          const bond = bondFor(isin, cellAt(row, cols, "bond name"), true);
+          const price = num(cellAt(row, cols, "price / unit (inr)"));
+          const units = num(cellAt(row, cols, "quantity (units)"));
+          const amount =
+            num(cellAt(row, cols, "total value (inr)")) ??
+            (price !== undefined && units !== undefined ? price * units : undefined);
+          if (amount !== undefined) setSell(bond, date, amount);
         }
       }
     }
-  }
+  };
+
+  /** Current holdings: maturity, and units when no transaction report gave them. */
+  const scanHoldings = (rows: string[][]) => {
+    for (let h = 0; h < rows.length; h++) {
+      const keys = (rows[h] ?? []).map(headerKey);
+      if (!(keys.includes("isin") && keys.includes("security name") && keys.includes("maturity"))) continue;
+      const cols = columns(rows[h]!);
+      for (let i = h + 1; i < rows.length; i++) {
+        const row = rows[i] ?? [];
+        const isin = (cellAt(row, cols, "isin") ?? "").trim().toUpperCase();
+        if (!isIsin(isin)) break;
+        const maturity = parseStableDate(cellAt(row, cols, "maturity"));
+        if (!maturity) continue;
+        const bond = bondFor(isin, cellAt(row, cols, "security name"), true);
+        bond.maturityDate = maturity;
+        if (bond.units === undefined) {
+          const units = num(
+            cellAt(row, cols, "current balance (units)") ?? cellAt(row, cols, "units"),
+          );
+          if (units !== undefined) bond.units = units;
+        }
+      }
+    }
+  };
+
+  /** Upcoming cashflow: the issuer/platform schedule from the report date onward. */
+  const scanUpcoming = (rows: string[][]) => {
+    for (let h = 0; h < rows.length; h++) {
+      const keys = (rows[h] ?? []).map(headerKey);
+      if (!(keys.includes("date") && keys.includes("bond name") && keys.includes("isin") &&
+        keys.includes("payout type"))) continue;
+      const cols = columns(rows[h]!);
+      for (let i = h + 1; i < rows.length; i++) {
+        const row = rows[i] ?? [];
+        const date = parseStableDate(cellAt(row, cols, "date") ?? row[0]);
+        if (!date) break;
+        const isin = (cellAt(row, cols, "isin") ?? "").trim().toUpperCase();
+        if (!isIsin(isin)) break;
+        const bond = bondFor(isin, cellAt(row, cols, "bond name"));
+        const type = lower(cellAt(row, cols, "payout type"));
+        const principal = num(cellAt(row, cols, "principal (inr)")) ?? 0;
+        const interest = num(cellAt(row, cols, "interest before tds (inr)")) ?? 0;
+        const tds = num(cellAt(row, cols, "tds (inr)")) ?? 0;
+        if (type === "auto-sell") {
+          setSell(bond, date, principal);
+          pushInterest(bond, date, interest, tds);
+        } else {
+          pushInterest(bond, date, interest, tds);
+          if (type !== "interest") pushPrincipal(bond, date, principal);
+        }
+      }
+    }
+  };
+
+  /** Payout summaries in the investment and interest-payout reports. */
+  const scanPayouts = (rows: string[][]) => {
+    for (let h = 0; h < rows.length; h++) {
+      const keys = (rows[h] ?? []).map(headerKey);
+      const hasIsin = keys.some((k) => k === "isin" || k.startsWith("isin "));
+      const hasPrincipal = keys.includes("principal repaid") || keys.includes("principal paid");
+      const hasInterest = keys.some((k) => k.startsWith("interest before tds") || k === "interest paid");
+      if (!(keys.includes("date") && keys.includes("bond name") && hasIsin &&
+        hasPrincipal && hasInterest)) continue;
+      const cols = columns(rows[h]!);
+      for (let i = h + 1; i < rows.length; i++) {
+        const row = rows[i] ?? [];
+        const date = parseStableDate(cellAt(row, cols, "date"));
+        if (!date) break;
+        const isin = (
+          cellAt(row, cols, "isin code") ?? cellAt(row, cols, "isin") ?? ""
+        ).trim().toUpperCase();
+        if (!isIsin(isin)) break;
+        const type = lower(cellAt(row, cols, "type"));
+        if (type && !(type.startsWith("interest") || type.startsWith("principal") ||
+          type.includes("maturity"))) continue;
+        const bond = bondFor(isin, cellAt(row, cols, "bond name"));
+        const principal =
+          num(cellAt(row, cols, "principal repaid (inr)")) ??
+          num(cellAt(row, cols, "principal paid (inr)")) ?? 0;
+        const interest =
+          num(cellAt(row, cols, "interest before tds (inr)")) ??
+          num(cellAt(row, cols, "interest paid (inr)")) ?? 0;
+        const tds =
+          num(cellAt(row, cols, "tds deducted (inr)")) ??
+          num(cellAt(row, cols, "tds (inr)")) ?? 0;
+        pushInterest(bond, date, interest, tds);
+        pushPrincipal(bond, date, principal);
+      }
+    }
+  };
+
+  /** Per-bond cashflow sheets: purchase lots, interest received and sale proceeds. */
+  const scanCashflowReturns = (rows: string[][]) => {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i] ?? [];
+      if (headerKey(row[0]) !== "isin" || !isIsin(row[1])) continue;
+      if (row.filter((c) => c.trim()).length > 2) continue;
+      const isin = row[1]!.trim().toUpperCase();
+      let bondName = "";
+      let issuer = "";
+      let ytm: number | undefined;
+      let h = i + 1;
+      for (; h < rows.length; h++) {
+        const r = rows[h] ?? [];
+        const keys = r.map(headerKey);
+        if (keys.includes("date") && keys.includes("transaction") &&
+          keys.some((k) => k.startsWith("amount"))) break;
+        const key = headerKey(r[0]);
+        if (key === "bond") bondName = clean(r[1]);
+        else if (key === "issuer") issuer = clean(r[1]);
+        else if (key.startsWith("weighted avg ytm")) {
+          const v = num((r[1] ?? "").replace("%", ""));
+          if (v !== undefined) ytm = v <= 1 ? v * 100 : v;
+        }
+      }
+      if (h >= rows.length) {
+        i = h;
+        continue;
+      }
+      const cols = columns(rows[h]!);
+      const purchases: { date: DateKey; amount: number }[] = [];
+      const sales: { date: DateKey; amount: number }[] = [];
+      const payouts: StablePayout[] = [];
+      let j = h + 1;
+      for (; j < rows.length; j++) {
+        const r = rows[j] ?? [];
+        const date = parseStableDate(cellAt(r, cols, "date") ?? r[0]);
+        if (!date) break;
+        const type = lower(cellAt(r, cols, "transaction") ?? r[1]);
+        const amount = num(cellAt(r, cols, "amount (inr)") ?? r[2]);
+        if (amount === undefined) continue;
+        if (type.includes("purchase")) {
+          purchases.push({ date, amount: Math.abs(amount) });
+        } else if (type.includes("interest received")) {
+          payouts.push({ dateKey: date, kind: "interest", gross: amount, tds: 0, net: amount });
+        } else if (type.includes("principal received")) {
+          if (type.includes("sold")) sales.push({ date, amount });
+          else payouts.push({ dateKey: date, kind: "principal", gross: amount, tds: 0, net: amount });
+        }
+      }
+      i = j - 1;
+      const bond = bondFor(isin, bondName || issuer || isin);
+      if (issuer && bond.issuer === isin) bond.issuer = issuer;
+      if (ytm !== undefined) bond.ytm ??= ytm;
+      if (claimPosition(isin, "cashflow")) {
+        for (const p of purchases) {
+          const id = `${isin}|${p.date}|${p.amount}`;
+          if (seenFallbackBuys.has(id)) continue;
+          seenFallbackBuys.add(id);
+          bond.buyDate = bond.buyDate && bond.buyDate < p.date ? bond.buyDate : p.date;
+          bond.invested = (bond.invested ?? 0) + p.amount;
+        }
+        if (bond.invested && bond.units && bond.price === undefined)
+          bond.price = bond.invested / bond.units;
+      }
+      for (const s of sales) setSell(bond, s.date, s.amount);
+      bond.payouts.push(...payouts);
+    }
+  };
+
+  /** Realised capital gains report: sold positions with purchase and exit values. */
+  const scanCapitalGains = (rows: string[][]) => {
+    for (let h = 0; h < rows.length; h++) {
+      const keys = (rows[h] ?? []).map(headerKey);
+      if (!(keys.includes("isin") && keys.includes("bond name") &&
+        keys.includes("purchase date") && keys.includes("exit date"))) continue;
+      const cols = columns(rows[h]!);
+      for (let i = h + 1; i < rows.length; i++) {
+        const row = rows[i] ?? [];
+        const isin = (cellAt(row, cols, "isin") ?? "").trim().toUpperCase();
+        if (!isIsin(isin)) break;
+        const purchase = parseStableDate(cellAt(row, cols, "purchase date"));
+        const exit = parseStableDate(cellAt(row, cols, "exit date"));
+        const bond = bondFor(isin, cellAt(row, cols, "bond name"));
+        if (purchase && claimPosition(isin, "capital_gains")) {
+          const qty = num(cellAt(row, cols, "qty"));
+          const invested = num(cellAt(row, cols, "investment amount (inr)"));
+          const id = `${isin}|${purchase}|${qty}|${invested}`;
+          if (!seenCapitalBuys.has(id)) {
+            seenCapitalBuys.add(id);
+            bond.buyDate = bond.buyDate && bond.buyDate < purchase ? bond.buyDate : purchase;
+            if (invested !== undefined) bond.invested = (bond.invested ?? 0) + invested;
+            if (qty !== undefined) bond.units = (bond.units ?? 0) + qty;
+            const accrued = num(cellAt(row, cols, "accrued interest (inr)"));
+            if (accrued !== undefined) bond.accrued = (bond.accrued ?? 0) + accrued;
+            const cleanCost = num(cellAt(row, cols, "cost @ clean price (inr)"));
+            const perUnit =
+              cleanCost !== undefined && qty !== undefined && qty > 0
+                ? cleanCost / qty
+                : invested !== undefined && accrued !== undefined &&
+                    qty !== undefined && qty > 0
+                  ? (invested - accrued) / qty
+                  : undefined;
+            if (perUnit !== undefined) addPrice(isin, bond, qty, perUnit);
+          }
+        }
+        const exitValue = num(cellAt(row, cols, "exit value (inr)"));
+        const event = lower(cellAt(row, cols, "event type"));
+        if (exit && exitValue !== undefined &&
+          (!event || event.includes("sell") || event.includes("maturity") || event.includes("payout")))
+          setSell(bond, exit, exitValue);
+      }
+    }
+  };
+
+  for (const workbook of sheets)
+    for (const rows of workbook) {
+      scanTransactions(rows);
+      scanHoldings(rows);
+      scanUpcoming(rows);
+      scanPayouts(rows);
+    }
+  for (const workbook of sheets)
+    for (const rows of workbook) {
+      scanCashflowReturns(rows);
+      scanCapitalGains(rows);
+    }
 
   return [...bonds.values()].map((b) => ({
     ...b,
