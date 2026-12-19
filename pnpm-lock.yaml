@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   expo-share-intent@8.0.1:
-    hash: 2c8aa71b3022d566afd20ec1732717a1310e946c736e90b51038400590924599
+    hash: eb4ffae643d27e0c4e60f63e58d736b6e2b051a59a76374021767d217660ed9a
     path: patches/expo-share-intent@8.0.1.patch
   expo-sqlite:
     hash: e55ce022042be5a2be9b91483e86c5cfbe00e34617064c47e73087c46465ae90
@@ -111,7 +111,7 @@ importers:
         version: 57.0.24(91296f42993750131f67cdacabbcac44)
       expo-share-intent:
         specifier: 8.0.1
-        version: 8.0.1(patch_hash=2c8aa71b3022d566afd20ec1732717a1310e946c736e90b51038400590924599)(expo-constants@57.0.20)(expo-linking@57.0.11)(expo@57.0.26)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@6.0.3)
+        version: 8.0.1(patch_hash=eb4ffae643d27e0c4e60f63e58d736b6e2b051a59a76374021767d217660ed9a)(expo-constants@57.0.20)(expo-linking@57.0.11)(expo@57.0.26)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@6.0.3)
       expo-sharing:
         specifier: ~57.0.22
         version: 57.0.22(expo@57.0.26)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@6.0.3)
@@ -10855,7 +10855,7 @@ snapshots:
 
   expo-server@57.0.3: {}
 
-  expo-share-intent@8.0.1(patch_hash=2c8aa71b3022d566afd20ec1732717a1310e946c736e90b51038400590924599)(expo-constants@57.0.20)(expo-linking@57.0.11)(expo@57.0.26)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@6.0.3):
+  expo-share-intent@8.0.1(patch_hash=eb4ffae643d27e0c4e60f63e58d736b6e2b051a59a76374021767d217660ed9a)(expo-constants@57.0.20)(expo-linking@57.0.11)(expo@57.0.26)(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)(typescript@6.0.3):
     dependencies:
       '@expo/config-plugins': 57.0.9(typescript@6.0.3)
       expo: 57.0.26(b662e50159c5ddf9e8ab291887e686f5)

@@ -451,6 +451,7 @@ export function updateInvestment(
   id: string,
   input: InvestmentInput,
   now = Date.now(),
+  postAutomatically = true,
 ): InvestmentRow {
   validateInvestment(input);
   return db.transaction((tx) => {
@@ -463,7 +464,7 @@ export function updateInvestment(
     syncLedger(tx, id, now);
     const row = getInvestment(tx, id);
     if (!row) throw new ValidationError("not_found");
-    if (row.autoAccountId) postInterest(tx, row, toDateKey(now), now);
+    if (postAutomatically && row.autoAccountId) postInterest(tx, row, toDateKey(now), now);
     return getInvestment(tx, id) ?? row;
   });
 }
@@ -695,6 +696,7 @@ export function setSchedule(
   db: Db,
   investmentId: string,
   rows: readonly ScheduleInput[],
+  postAutomatically = true,
 ): void {
   for (const row of rows) {
     assertDate(row.dateKey, "date");
@@ -719,6 +721,34 @@ export function setSchedule(
           })),
         )
         .run();
-    if (inv.autoAccountId) postInterest(tx, inv, toDateKey(Date.now()), Date.now());
+    if (postAutomatically && inv.autoAccountId) postInterest(tx, inv, toDateKey(Date.now()), Date.now());
+  });
+}
+
+/** Reimporting a report keeps manual entries and fills in previously unrecorded payments. */
+export function saveImportedBond(
+  db: Db,
+  id: string | undefined,
+  input: InvestmentInput,
+  schedule: readonly ScheduleInput[],
+  received: readonly PayoutInput[],
+): void {
+  db.transaction((tx) => {
+    const now = Date.now();
+    const row = id ? updateInvestment(tx, id, input, now, false) : createInvestment(tx, input, now);
+    if (schedule.length) {
+      const key = (flow: ScheduleInput) => `${flow.dateKey}:${flow.kind}`;
+      const merged = new Map<string, ScheduleInput>(listSchedule(tx, row.id).map((flow) => [key(flow), flow]));
+      for (const flow of schedule) merged.set(key(flow), flow);
+      setSchedule(tx, row.id, [...merged.values()], false);
+    }
+    const existing = payoutsOf(tx, row.id);
+    for (const input of received) {
+      const match = existing.find((p) => p.dateKey === input.dateKey &&
+        p.gross === input.gross && (p.kind === "interest") === (input.kind === "interest"));
+      if (match || (closes(input.kind) && existing.some((p) => closes(p.kind)))) continue;
+      // Imported history is already reflected in bank statements. A report cannot identify the app account.
+      existing.push(savePayout(tx, row.id, input, now));
+    }
   });
 }

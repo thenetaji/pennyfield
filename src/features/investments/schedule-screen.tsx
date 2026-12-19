@@ -8,7 +8,6 @@ import { haptic } from "@pennyfield/theme";
 import {
   barRight,
   Button,
-  HeaderButton,
   Input,
   ListGroup,
   ListRow,
@@ -111,20 +110,12 @@ export function ScheduleScreen() {
       <Stack.Screen
         options={{
           title: "Payment schedule",
-          ...barRight(
-            <HeaderButton
-              symbol="checkmark"
-              label="Save schedule"
-              onPress={save}
-            />,
-          ),
+          ...barRight({ label: "Save", accessibilityLabel: "Save schedule", onPress: save, disabled: !valid, primary: true }),
         }}
       />
       <View className="flex-row items-start gap-1.5 px-8">
         <Text variant="footnote" tone="secondary" className="shrink">
-          {entered
-            ? "From the issuer's schedule."
-            : "Calculated from the rate and dates. Edit to match your issuer."}
+          {entered ? "Entered schedule" : "Estimated schedule"}
         </Text>
         <InfoTip term="schedule" size={14} />
       </View>
@@ -149,7 +140,6 @@ export function ScheduleScreen() {
                     {l.kind === "interest" ? "Interest" : "Principal"}
                   </Text>
                 </Pressable>
-                <InfoTip term="payoutTypes" size={13} />
               </View>
               <DatePicker
                 value={keyToLocalMs(l.dateKey, 12)}
@@ -193,7 +183,7 @@ export function ScheduleScreen() {
           </View>
         ))}
         <ListRow
-          label="Add payment"
+          label="Schedule a payment"
           icon={{ name: "add", color: "blue" }}
           onPress={() =>
             setLines((prev) => [
@@ -208,25 +198,11 @@ export function ScheduleScreen() {
           }
         />
       </ListGroup>
-      <View className="gap-3 px-4">
-        <Button
-          size="lg"
-          onPress={save}
-          disabled={!valid}
-          accessibilityLabel="Save schedule"
-        >
-          Save schedule
-        </Button>
-        {entered ? (
-          <Button
-            variant="secondary"
-            onPress={reset}
-            accessibilityLabel="Reset to calculated schedule"
-          >
-            Reset to calculated
-          </Button>
-        ) : null}
-      </View>
+      {entered ? (
+        <View className="px-4">
+          <Button variant="secondary" onPress={reset}>Reset to estimate</Button>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

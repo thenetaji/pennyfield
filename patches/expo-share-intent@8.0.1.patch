@@ -1,248 +1,23 @@
-diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/ios/ShareExtensionViewController.swift
---- a/plugin/build/ios/ShareExtensionViewController.swift
-+++ b/plugin/build/ios/ShareExtensionViewController.swift
-@@ -10,7 +10,7 @@
- import UIKit
- 
- class ShareViewController: UIViewController {
--  let hostAppGroupIdentifier: String = "<GROUPIDENTIFIER>"
-+  lazy var hostAppGroupIdentifier: String = resolveAppGroupIdentifier("<GROUPIDENTIFIER>")
-   let shareProtocol: String = "<SCHEME>"
-   let sharedKey: String = "<SCHEME>ShareKey"
-   let hideView: Bool = <HIDEVIEW>
-@@ -26,9 +26,42 @@
-   let pkpassContentType: String = "com.apple.pkpass"
-   let pdfContentType: String = UTType.pdf.identifier
-   let vcardContentType: String = "public.vcard"
-+  private let statusLabel = UILabel()
-+  private let doneButton = UIButton(type: .system)
- 
-   override func viewDidLoad() {
-     super.viewDidLoad()
-+    if !hideView {
-+      view.backgroundColor = .systemBackground
-+      let title = UILabel()
-+      title.text = "Pennyfield"
-+      title.font = .preferredFont(forTextStyle: .title2)
-+      title.textAlignment = .center
-+      title.translatesAutoresizingMaskIntoConstraints = false
-+      statusLabel.text = "Saving report…"
-+      statusLabel.font = .preferredFont(forTextStyle: .body)
-+      statusLabel.textAlignment = .center
-+      statusLabel.numberOfLines = 0
-+      statusLabel.translatesAutoresizingMaskIntoConstraints = false
-+      doneButton.setTitle("Done", for: .normal)
-+      doneButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
-+      doneButton.addTarget(self, action: #selector(closeShareSheet), for: .touchUpInside)
-+      doneButton.isHidden = true
-+      doneButton.translatesAutoresizingMaskIntoConstraints = false
-+      view.addSubview(title)
-+      view.addSubview(statusLabel)
-+      view.addSubview(doneButton)
-+      NSLayoutConstraint.activate([
-+        title.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-+        title.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-+        title.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 28),
-+        statusLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-+        statusLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-+        statusLabel.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 20),
-+        doneButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-+        doneButton.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 24),
-+      ])
-+    }
-     if hideView {
-       view.backgroundColor = .clear
-       view.isOpaque = false
-@@ -72,8 +105,7 @@
-         } else if attachment.hasItemConformingToTypeIdentifier(textContentType) {
-           await handleText(content: content, attachment: attachment, index: index)
-         } else {
--          NSLog("[ERROR] content type not handle !\(String(describing: content))")
--          dismissWithError(message: "content type not handle \(String(describing: content)))")
-+          await handleGenericFile(content: content, attachment: attachment, index: index)
-         }
-       }
-     }
-@@ -430,18 +462,65 @@
-   }
- 
-   private func handleFiles(content: NSExtensionItem, attachment: NSItemProvider, index: Int) async {
--    Task.detached {
--      if let url = try? await attachment.loadItem(forTypeIdentifier: self.fileURLType) as? URL {
--        Task { @MainActor in
--
--          await self.handleFileURL(content: content, url: url, index: index)
--
-+    do {
-+      if let url = try await attachment.loadItem(forTypeIdentifier: self.fileURLType) as? URL {
-+        await handleFileURL(content: content, url: url, index: index)
-+      } else if let data = try await attachment.loadItem(forTypeIdentifier: self.fileURLType) as? Data {
-+        let suggested = (attachment.suggestedName ?? "report.xlsx") as NSString
-+        let name = suggested.lastPathComponent
-+        guard !name.isEmpty else {
-+          dismissWithError(message: "The shared file has no name")
-+          return
-         }
-+        let url = FileManager.default.temporaryDirectory
-+          .appendingPathComponent(UUID().uuidString + "-" + name)
-+        try data.write(to: url)
-+        await handleFileURL(content: content, url: url, index: index)
-       } else {
-         NSLog("[ERROR] Cannot load file content !\(String(describing: content))")
--        await self.dismissWithError(
-+        dismissWithError(
-           message: "Cannot load file content \(String(describing: content))")
-       }
-+    } catch {
-+      NSLog("[ERROR] handleFiles exception: \(error.localizedDescription)")
-+      dismissWithError(message: "Could not read the shared file: \(error.localizedDescription)")
-+    }
-+  }
-+
-+  private func handleGenericFile(content: NSExtensionItem, attachment: NSItemProvider, index: Int) async {
-+    guard let typeIdentifier = attachment.registeredTypeIdentifiers.first else {
-+      dismissWithError(message: "The shared file has no readable type")
-+      return
-+    }
-+    let suggestedName = attachment.suggestedName ?? "report"
-+    do {
-+      let temporaryURL: URL = try await withCheckedThrowingContinuation { continuation in
-+        attachment.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, error in
-+          guard let sourceURL else {
-+            continuation.resume(throwing: error ?? NSError(domain: "PennyfieldShare", code: 1))
-+            return
-+          }
-+          let fileExtension = sourceURL.pathExtension.isEmpty
-+            ? (UTType(typeIdentifier)?.preferredFilenameExtension ?? "dat")
-+            : sourceURL.pathExtension
-+          let fileName = (suggestedName as NSString).lastPathComponent
-+          let completeName = (fileName as NSString).pathExtension.isEmpty
-+            ? "\(fileName).\(fileExtension)" : fileName
-+          let targetURL = FileManager.default.temporaryDirectory
-+            .appendingPathComponent(UUID().uuidString)
-+            .appendingPathComponent(completeName)
-+          do {
-+            try FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-+            try FileManager.default.copyItem(at: sourceURL, to: targetURL)
-+            continuation.resume(returning: targetURL)
-+          } catch {
-+            continuation.resume(throwing: error)
-+          }
-+        }
-+      }
-+      await handleFileURL(content: content, url: temporaryURL, index: index)
-+    } catch {
-+      dismissWithError(message: "Could not read the shared report: \(error.localizedDescription)")
-     }
-   }
- 
-@@ -452,18 +531,23 @@
-     let fileSize = self.getFileSize(from: url)
-     let mimeType = url.mimeType(ext: fileExtension)
-     let newName = "\(UUID().uuidString).\(fileExtension)"
--    let newPath = FileManager.default
--      .containerURL(
--        forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)!
--      .appendingPathComponent(newName)
--    let copied = Self.copyFile(at: url, to: newPath)
--    if copied {
--      self.sharedMedia.append(
--        SharedMediaFile(
--          path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
--          fileSize: fileSize, width: nil, height: nil, duration: nil, mimeType: mimeType,
--          type: .file))
--    }
-+    guard
-+      let container = FileManager.default.containerURL(
-+        forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)
-+    else {
-+      dismissWithError(message: "Pennyfield cannot reach its shared folder on this install.")
-+      return
-+    }
-+    let newPath = container.appendingPathComponent(newName)
-+    guard Self.copyFile(at: url, to: newPath) else {
-+      dismissWithError(message: "Could not save the shared file")
-+      return
-+    }
-+    self.sharedMedia.append(
-+      SharedMediaFile(
-+        path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
-+        fileSize: fileSize, width: nil, height: nil, duration: nil, mimeType: mimeType,
-+        type: .file))
- 
-     if index == (content.attachments?.count)! - 1 {
-       let userDefaults = UserDefaults(suiteName: self.hostAppGroupIdentifier)
-@@ -490,24 +574,12 @@
-   }
- 
-   private func redirectToHostApp(type: RedirectType) {
--    let nonce = UUID().uuidString
--    let url = URL(string: "\(shareProtocol)://dataUrl=\(sharedKey)?nonce=\(nonce)#\(type)")!
--    var responder = self as UIResponder?
--
--    while responder != nil {
--      if let application = responder as? UIApplication {
--        if application.canOpenURL(url) {
--          application.open(url)
--        } else {
--          NSLog("redirectToHostApp canOpenURL KO: \(shareProtocol)")
--          self.dismissWithError(
--            message: "Application not found, invalid url scheme \(shareProtocol)")
--          return
--        }
--      }
--      responder = responder!.next
--    }
--    extensionContext!.completeRequest(returningItems: [], completionHandler: nil)
-+    statusLabel.text = "Report saved. Open Pennyfield to review and import it."
-+    doneButton.isHidden = false
-+  }
-+
-+  @objc private func closeShareSheet() {
-+    extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
-   }
- 
-   enum RedirectType {
-@@ -794,3 +866,35 @@
-     return Int(index) < count ? self[Int(index)] : nil
-   }
- }
-+
-+/// Sideloading tools (SideStore, AltStore) append the signing team to app group identifiers, so the
-+/// group baked in at build time can be wrong on the device. Prefer it when it resolves, otherwise
-+/// read the effective group from ALTAppGroups or the embedded provisioning profile.
-+private func resolveAppGroupIdentifier(_ preferred: String) -> String {
-+  for group in appGroupCandidates(preferred)
-+  where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
-+    return group
-+  }
-+  return preferred
-+}
-+
-+private func appGroupCandidates(_ preferred: String) -> [String] {
-+  var groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
-+  groups.append(preferred)
-+  groups += embeddedProfileAppGroups()
-+  return groups
-+}
-+
-+private func embeddedProfileAppGroups() -> [String] {
-+  guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
-+    let data = try? Data(contentsOf: url),
-+    let text = String(data: data, encoding: .isoLatin1),
-+    let start = text.range(of: "<?xml"),
-+    let end = text.range(of: "</plist>", range: start.lowerBound..<text.endIndex),
-+    let xml = String(text[start.lowerBound..<end.upperBound]).data(using: .isoLatin1),
-+    let plist = try? PropertyListSerialization.propertyList(from: xml, format: nil)
-+      as? [String: Any],
-+    let entitlements = plist["Entitlements"] as? [String: Any]
-+  else { return [] }
-+  return entitlements["com.apple.security.application-groups"] as? [String] ?? []
-+}
 diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
 --- a/ios/ExpoShareIntentModule.swift
 +++ b/ios/ExpoShareIntentModule.swift
-@@ -162,18 +162,24 @@
+@@ -44,5 +44,15 @@
+         Function("hasShareIntent") { (key: String) in
+             // for Android only
+             return false
+         }
++
++        Function("getBondReportInbox") { () -> String? in
++            guard let group = self.getAppGroupIdentifier(),
++                let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
++            else {
++                return nil
++            }
++            return container.appendingPathComponent("BondReportInbox", isDirectory: true).absoluteString
++        }
++
+     }
+@@ -162,18 +172,24 @@
      }
  
      private func getAppGroupIdentifier() -> String? {
@@ -277,7 +52,7 @@ diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
      }
  
      private func getAbsolutePath(for identifier: String) -> String? {
-@@ -291,3 +297,35 @@
+@@ -291,3 +307,35 @@
          return jsonString
      }
  }
@@ -294,10 +69,10 @@ diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
 +}
 +
 +private func appGroupCandidates(_ preferred: String) -> [String] {
-+  var groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
-+  groups.append(preferred)
++  var groups = [preferred]
++  groups += Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
 +  groups += embeddedProfileAppGroups()
-+  return groups
++  return groups.filter { $0 == preferred || $0.hasPrefix(preferred + ".") }
 +}
 +
 +private func embeddedProfileAppGroups() -> [String] {

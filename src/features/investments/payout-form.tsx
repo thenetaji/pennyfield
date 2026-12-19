@@ -259,18 +259,15 @@ export function PayoutForm({
                 keyboardType="decimal-pad" accessibilityLabel="Interest included in sale"
                 className="h-6 min-h-0 flex-1 py-0 text-right" {...focus} />
             </FormRow>
-            {estimate > 0 ? <ListRow label={interestText === null ? "Estimate from schedule" : "Use estimate"}
+            {estimate > 0 && interestText !== null ? <ListRow label="Use scheduled estimate"
               value={fmt(estimate)} onPress={() => setInterestText(null)} /> : null}
-            {gross > interest ? <ListRow label="Principal" value={fmt(gross - interest)} /> : null}
+            {gross > interest ? <ListRow label="Proceeds excluding interest" value={fmt(gross - interest)} /> : null}
             {gross > interest ? <ListRow label={gain < 0 ? "Capital loss" : "Capital gain"} value={fmt(Math.abs(gain))} /> : null}
           </ListGroup>
         ) : null}
         <ListGroup
           footer={
-            dateKey > today || dateKey < inv.buyDate ? "Date must be between purchase date and today." :
-            accountId === NONE ? "Select an account to credit the payment." :
-            kind === "sale" ? "Saving closes this holding." :
-            undefined
+            dateKey > today || dateKey < inv.buyDate ? "Date must be between purchase and today." : undefined
           }
         >
           {kind === "interest" ? (

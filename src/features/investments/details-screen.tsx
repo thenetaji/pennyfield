@@ -16,14 +16,12 @@ import {
 } from "@/data/hooks";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import { taxYearOf } from "@/lib/investments/tax";
-import { investmentTips, type Tip } from "@/lib/investments/tips";
 import type { InvestmentType } from "@/db/schema";
 
 import { dateLabel } from "./format";
 import { InfoTip } from "./info-tip";
 import { TdsCard } from "./insight-cards";
-import { TipRow, TypeTile } from "./investments-screen";
-import { useBondImport } from "./use-bond-import";
+import { TypeTile } from "./investments-screen";
 
 const SLAB_OPTIONS = [0, 5, 10, 15, 20, 25, 30].map((value) => ({
   value: value as number | null,
@@ -38,7 +36,7 @@ const TYPE_PLURAL: Record<InvestmentType, string> = {
   other: "Other",
 };
 
-/** Everything behind the Investments page: tips, split, interest by year, tax, closed and import. */
+/** Portfolio breakdown, tax settings and closed holdings. */
 export function InvestmentDetailsScreen() {
   const router = useRouter();
   const money = useMoneyContext();
@@ -51,26 +49,13 @@ export function InvestmentDetailsScreen() {
   const [slab, setSlab] = useSetting("tax_slab_percent");
   const [slabOpen, setSlabOpen] = React.useState(false);
   const currency = list[0]?.investment.currency ?? "INR";
-  const runImport = useBondImport(currency);
   const decimals = money.showDecimals ? undefined : 0;
   const fmt = (minor: number) =>
     formatMoney(minor, currency, { locale: money.locale, sign: "none", decimals });
 
-  const open = list.filter((s) => s.status !== "closed");
   const closed = list.filter((s) => s.status === "closed");
   const openInvestment = (id: string) =>
     router.push({ pathname: "/investments/[id]", params: { id } });
-  const tips = investmentTips({
-    investments: open.map((s) => s.investment),
-    today,
-    taxRate: insights.taxRate,
-    fmt,
-    dateLabel,
-  });
-  const openTip = (tip: Tip) => {
-    if (tip.action === "slab") setSlabOpen(true);
-    else if (tip.investmentId) openInvestment(tip.investmentId);
-  };
   const thisYear = taxYearOf(today, tax.startMonth);
   const yearInterest = years.find((y) => y.startYear === thisYear)?.interest ?? 0;
   const maxYear = Math.max(1, ...insights.interestByYear.map((y) => y.amount));
@@ -81,25 +66,9 @@ export function InvestmentDetailsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerClassName="pb-24"
     >
-      {tips.length > 0 ? (
-        <>
-          <SectionHeader title="For you" />
-          <Card className="mx-4 overflow-hidden rounded-[20px] p-0">
-            {tips.map((tip, i) => (
-              <TipRow
-                key={tip.id}
-                tip={tip}
-                first={i === 0}
-                onPress={tip.action !== undefined || tip.investmentId !== undefined ? () => openTip(tip) : undefined}
-              />
-            ))}
-          </Card>
-        </>
-      ) : null}
-
       {insights.byType.length > 1 ? (
         <>
-          <SectionHeader title="Split" />
+          <SectionHeader title="By investment type" />
           <Card className="mx-4 overflow-hidden rounded-[20px] p-0">
             <View className="flex-row gap-1 px-4 pt-4">
               {insights.byType.map((t, i) => (
@@ -201,12 +170,6 @@ export function InvestmentDetailsScreen() {
           </ListGroup>
         </>
       ) : null}
-
-      <View className="mt-8">
-        <ListGroup>
-          <ListRow label="Import bond reports" chevron onPress={() => void runImport()} />
-        </ListGroup>
-      </View>
 
       <OptionPicker
         visible={slabOpen}

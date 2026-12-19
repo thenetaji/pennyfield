@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { Pressable } from "../ui/pressable";
@@ -6,20 +7,26 @@ import { pressOpacity } from "@pennyfield/theme";
 
 type SectionHeaderProps = {
   title: string;
+  titleInfo?: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
 };
 
-function SectionHeader({ title, actionLabel, onAction }: SectionHeaderProps) {
+function SectionHeader({ title, titleInfo, actionLabel, onAction }: SectionHeaderProps) {
+  const heading = (
+    <Text
+      variant="headline"
+      accessibilityRole="header"
+      className="text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
+    >
+      {title}
+    </Text>
+  );
   return (
     <View className="flex-row items-baseline justify-between px-5 pb-3 pt-8">
-      <Text
-        variant="headline"
-        accessibilityRole="header"
-        className="text-[20px] font-bold leading-[25px] tracking-[-0.35px]"
-      >
-        {title}
-      </Text>
+      {titleInfo ? (
+        <View className="flex-row items-center gap-2">{heading}{titleInfo}</View>
+      ) : heading}
       {actionLabel ? (
         <Pressable
           role="button"

@@ -5,6 +5,7 @@ import { monthName, monthShort, parseKey } from "@pennyfield/dates";
 import { Card, Pressable, SectionHeader, SegmentedControl, Text } from "@pennyfield/ui";
 import { useAccounts, useTodayKey, type PortfolioInsights } from "@/data/hooks";
 import { PAYOUT_KIND_LABELS } from "@/lib/investments/tax";
+import { InfoTip } from "./info-tip";
 
 export function PayoutList({ rows, fmt, single = false }: {
   rows: PortfolioInsights["payments"];
@@ -30,14 +31,15 @@ export function PayoutList({ rows, fmt, single = false }: {
   if (!rows.length) return null;
   return (
     <>
-      <SectionHeader title="Payments" actionLabel={months.size > 2 ? all ? "Show less" : "All months" : undefined}
+      <SectionHeader title="Payments" titleInfo={<InfoTip term="payments" />}
+        actionLabel={months.size > 2 ? all ? "Show less" : "All months" : undefined}
         onAction={() => expand(!all)} />
       <View className="mx-4 gap-3">
-        <SegmentedControl values={["Upcoming", due.length ? `Due · ${due.length}` : "Due", "Recorded"]}
+        <SegmentedControl values={["Upcoming", due.length ? `Due (${due.length})` : "Due", "Received"]}
           selectedIndex={index} accessibilityLabel="Payment status"
           onChange={(i) => { select(i); expand(false); }} />
         {!selected.length ? <Text tone="secondary" variant="subhead" className="py-3 text-center">
-          {["No scheduled payments", "No payments due", "No payments recorded"][index]}
+          {["No upcoming payments", "No payments due", "No payments received"][index]}
         </Text> : null}
         {Array.from(months).slice(0, all ? undefined : 2).map(([key, group]) => {
           const { month, year } = parseKey(group[0]!.dateKey);
@@ -50,12 +52,12 @@ export function PayoutList({ rows, fmt, single = false }: {
               {group.map((p, i) => {
                 const { day } = parseKey(p.dateKey);
                 const account = accounts.find((a) => a.id === p.accountId);
-                const status = p.payoutId
-                  ? [p.automatic ? "Auto" : "", account?.name ?? "No account", p.tds ? `${fmt(p.tds)} withheld` : ""]
-                  : index === 1 ? ["Record"] : p.accountId
-                    ? [account && !account.archivedAt ? `Auto · ${account.name}` : "Check account"]
-                    : [p.estimate ? "Estimate" : "Manual"];
+                const status = p.payoutId ? account?.name
+                  : index === 1 ? undefined
+                    : p.accountId && (!account || account.archivedAt) ? "Check account"
+                      : account?.name ?? (p.estimate ? "Estimated" : undefined);
                 const label = p.saleInterest ? "Sale interest" : PAYOUT_KIND_LABELS[p.kind];
+                const subtitle = [single ? undefined : label, status].filter(Boolean).join(" · ");
                 const id = p.investmentId;
                 return (
                   <Pressable key={p.key} role="button" scale={0.98}
@@ -72,7 +74,7 @@ export function PayoutList({ rows, fmt, single = false }: {
                     </Text>
                     <View className="min-w-0 flex-1 gap-1">
                       <Text variant="callout" className="font-medium" numberOfLines={1}>{single ? label : p.name}</Text>
-                      <Text variant="footnote" tone="secondary">{[single ? "" : label, ...status].filter(Boolean).join(" · ")}</Text>
+                      {subtitle ? <Text variant="footnote" tone="secondary" numberOfLines={1}>{subtitle}</Text> : null}
                     </View>
                     <Text variant="callout" numeric tone={p.payoutId && p.kind === "interest" ? "income" : "default"}
                       className="font-semibold">{fmt(p.amount)}</Text>

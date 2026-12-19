@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { showToast } from "@pennyfield/ui";
 import { useBondImportStore } from "./bond-import-store";
-import { pickXlsxWorkbooks } from "./pick-xlsx";
+import { pickXlsxWorkbooks, reportReadError } from "./pick-xlsx";
 
 /** Pick reports, then let the person review every bond before changing the ledger. */
 export function useBondImport(_currency: string): () => Promise<void> {
@@ -11,9 +11,7 @@ export function useBondImport(_currency: string): () => Promise<void> {
     try {
       const picked = await pickXlsxWorkbooks();
       if (!picked) return;
-      const failure = picked.failed.length
-        ? picked.failed.map((f) => `${f.name}: ${f.message}`).join(" ")
-        : null;
+      const failure = reportReadError(picked);
       if (!picked.books.length && failure) throw new Error(failure);
       set(picked.books, picked.names, failure);
       router.push("/investments/import-preview");

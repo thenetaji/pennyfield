@@ -2,7 +2,7 @@ import { monthShort, parseKey, type DateKey } from "@pennyfield/dates";
 
 import type { InvestmentPayoutSchedule, InvestmentType } from "@/db/schema";
 import type { InvestmentSummary } from "@/db/repos/investments";
-import { backAfter, type GainClass } from "@/lib/investments/tax";
+import type { GainClass } from "@/lib/investments/tax";
 
 /** "10 Apr 2027". */
 export function dateLabel(key: DateKey): string {
@@ -52,11 +52,7 @@ export function parseRate(text: string): number | null {
   return /^\d+(\.\d+)?$/.test(clean) ? Number(clean) : Number.NaN;
 }
 
-/** The second line of an investment row: when it pays back, and what needs attention. */
-export function investmentLine(
-  s: InvestmentSummary,
-  needBy: string | null,
-): string {
+export function investmentLine(s: InvestmentSummary): string {
   const inv = s.investment;
   if (s.status === "closed" && inv.closedOn)
     return `Closed ${dateLabel(inv.closedOn)}`;
@@ -67,7 +63,6 @@ export function investmentLine(
       : "No maturity date",
     rateLabel(inv.rate),
   ];
-  if (backAfter(inv, needBy) && needBy) parts.push("after target date");
   return parts.filter(Boolean).join(" · ");
 }
 

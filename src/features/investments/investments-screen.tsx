@@ -16,7 +16,6 @@ import {
 } from "@/data/hooks";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import type { UpcomingPayout } from "@/lib/investments/returns";
-import type { Tip } from "@/lib/investments/tips";
 import type { InvestmentType } from "@/db/schema";
 
 import { dateLabel, rateLabel } from "./format";
@@ -54,15 +53,12 @@ export function InvestmentsPage() {
         <Text variant="title2" className="text-center">
           No investments yet
         </Text>
-        <Text variant="subhead" tone="secondary" className="mt-1 text-center">
-          Track deposits, bonds and other investments.
-        </Text>
         <View className="mt-8 gap-3 self-stretch">
-          <Button size="lg" onPress={() => router.push("/investments/new")}>
-            Add investment
-          </Button>
-          <Button size="lg" variant="secondary" onPress={() => void runImport()}>
+          <Button size="lg" onPress={() => void runImport()}>
             Import bond reports
+          </Button>
+          <Button size="lg" variant="secondary" onPress={() => router.push("/investments/new")}>
+            Add manually
           </Button>
         </View>
       </View>
@@ -89,20 +85,24 @@ export function InvestmentsPage() {
       contentContainerClassName="pb-24"
     >
       <View className="px-5 pt-4">
-        <View className="flex-row items-center justify-between">
-          <Text variant="subhead" tone="secondary">Invested</Text>
-          <Button size="sm" onPress={() => router.push("/investments/new")}>Add investment</Button>
-        </View>
+        <Text variant="subhead" tone="secondary">Invested</Text>
         <Amount value={fmt(insights.invested)} variant="hero" className="mt-1" />
         <View className="mt-4 flex-row gap-3">
           <View className="flex-1 gap-1">
-            <Text variant="footnote" tone="secondary">Interest received</Text>
+            <Text variant="footnote" tone="secondary">Net interest received</Text>
             <Text variant="headline" numeric tone="income">{fmt(received)}</Text>
           </View>
           {next ? <View className="flex-1 gap-1">
-            <Text variant="footnote" tone="secondary">Next · {dateLabel(next.dateKey)}</Text>
+            <Text variant="footnote" tone="secondary">Next payment</Text>
             <Text variant="headline" numeric>{fmt(nextAmount)}</Text>
+            <Text variant="caption" tone="secondary">{dateLabel(next.dateKey)}</Text>
           </View> : null}
+        </View>
+        <View className="mt-5 flex-row flex-wrap gap-2">
+          <Button size="sm" onPress={() => void runImport()}>Import reports</Button>
+          <Button size="sm" variant="secondary" onPress={() => router.push("/investments/new")}>
+            Add manually
+          </Button>
         </View>
       </View>
       <PayoutList rows={insights.payments} fmt={fmt} />
@@ -116,7 +116,6 @@ export function InvestmentsPage() {
                   key={g.key}
                   summary={g.lots[0]!}
                   first={i === 0}
-                  toCome={insights.returns[g.lots[0]!.investment.id]?.interestToCome ?? 0}
                   fmt={fmt}
                   onPress={() => openInvestment(g.lots[0]!.investment.id)}
                 />
@@ -128,7 +127,6 @@ export function InvestmentsPage() {
                   first={i === 0}
                   expanded={expanded === g.key}
                   onToggle={() => setExpanded((k) => (k === g.key ? null : g.key))}
-                  toCome={(id) => insights.returns[id]?.interestToCome ?? 0}
                   fmt={fmt}
                   onOpen={openInvestment}
                 />
@@ -170,10 +168,10 @@ export function InvestmentsPage() {
         >
           <View className="min-w-0 flex-1">
             <Text variant="callout" className="font-medium tracking-[-0.2px]">
-              Details
+              Portfolio details
             </Text>
             <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
-              Tax, closed holdings and report import
+              Tax and closed holdings
             </Text>
           </View>
           <AppIcon name="chevron.right" size={13} color={colors.textTertiary} />
@@ -221,13 +219,11 @@ export function TypeTile({ type }: { type: InvestmentType }) {
 function HoldingRow({
   summary,
   first,
-  toCome,
   fmt,
   onPress,
 }: {
   summary: InvestmentSummary;
   first: boolean;
-  toCome: number;
   fmt: (minor: number) => string;
   onPress: () => void;
 }) {
@@ -261,11 +257,6 @@ function HoldingRow({
         <Text variant="callout" numeric className="font-semibold tracking-[-0.2px]">
           {fmt(inv.amount)}
         </Text>
-        {toCome > 0 ? (
-          <Text variant="caption" tone="tertiary" numeric className="mt-[3px]">
-            {`+${fmt(toCome)} interest`}
-          </Text>
-        ) : null}
       </View>
     </Pressable>
   );
@@ -286,38 +277,6 @@ const TYPE_ICONS: Record<InvestmentType, string> = {
   tbill: "doc.text.fill",
   other: "chart.line.uptrend.xyaxis",
 };
-
-const TIP_ICONS = { warning: "shield.fill", info: "lightbulb.fill", good: "checkmark.circle.fill" } as const;
-
-export function TipRow({ tip, onPress, first = true }: { tip: Tip; onPress?: () => void; first?: boolean }) {
-  const { colors } = useTokens();
-  const body = (
-    <View className="flex-row gap-3 px-4 py-3.5">
-      {first ? null : <Hairline inset={64} />}
-      <View
-        className="h-9 w-9 items-center justify-center rounded-[11px]"
-        style={{ backgroundColor: colors.fill }}
-      >
-        <AppIcon name={TIP_ICONS[tip.tone]} size={18} color={colors.text} />
-      </View>
-      <View className="min-w-0 flex-1">
-        <Text variant="callout" className="font-medium tracking-[-0.2px]">
-          {tip.title}
-        </Text>
-        <Text variant="footnote" tone="secondary" className="mt-[3px]">
-          {tip.body}
-        </Text>
-      </View>
-    </View>
-  );
-  return onPress ? (
-    <Pressable role="button" scale={0.99} onPress={onPress}>
-      {body}
-    </Pressable>
-  ) : (
-    body
-  );
-}
 
 /** Buys of the same issuer, e.g. several UGRO series, shown as one holding. */
 function groupHoldings(list: readonly InvestmentSummary[]) {
@@ -343,7 +302,6 @@ function HoldingGroup({
   first,
   expanded,
   onToggle,
-  toCome,
   fmt,
   onOpen,
 }: {
@@ -352,14 +310,12 @@ function HoldingGroup({
   first: boolean;
   expanded: boolean;
   onToggle: () => void;
-  toCome: (id: string) => number;
   fmt: (minor: number) => string;
   onOpen: (id: string) => void;
 }) {
   const { colors } = useTokens();
   const head = lots[0]!.investment;
   const total = lots.reduce((n, s) => n + s.investment.amount, 0);
-  const interest = lots.reduce((n, s) => n + toCome(s.investment.id), 0);
   const rated = lots.filter((s) => s.investment.rate !== null);
   const rate = rated.length
     ? rated.reduce((n, s) => n + s.investment.amount * (s.investment.rate ?? 0), 0) /
@@ -397,11 +353,6 @@ function HoldingGroup({
           <Text variant="callout" numeric className="font-semibold tracking-[-0.2px]">
             {fmt(total)}
           </Text>
-          {interest > 0 ? (
-            <Text variant="caption" tone="tertiary" numeric className="mt-[3px]">
-              {`+${fmt(interest)} interest`}
-            </Text>
-          ) : null}
         </View>
         <AppIcon name={expanded ? "chevron.up" : "chevron.down"} size={12} color={colors.textTertiary} />
       </Pressable>

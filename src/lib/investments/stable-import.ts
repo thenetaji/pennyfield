@@ -9,6 +9,8 @@ export interface StablePayout {
   gross: number;
   tds: number;
   net: number;
+  reportedPaid?: boolean;
+  sale?: boolean;
 }
 
 export interface StableBond {
@@ -28,6 +30,7 @@ export interface StableBond {
   accrued?: number;
   maturityDate?: DateKey;
   sellDate?: DateKey;
+  soldUnits?: number;
   /** The platform's stated interest frequency, when it gives one. */
   frequency?: InvestmentPayoutSchedule;
   payouts: StablePayout[];
@@ -51,8 +54,13 @@ function uniquePayouts(payouts: StablePayout[]): StablePayout[] {
     const id = `${p.dateKey}|${p.kind}|${p.gross.toFixed(6)}`;
     const seen = byEvent.get(id);
     // One report may know the TDS withheld where another gives only the gross amount.
-    if (!seen || p.tds > seen.tds)
-      byEvent.set(id, { ...p, net: p.gross - p.tds });
+    const best = !seen || p.tds > seen.tds ? p : seen;
+    byEvent.set(id, {
+      ...best,
+      net: best.gross - best.tds,
+      reportedPaid: seen?.reportedPaid || p.reportedPaid,
+      sale: seen?.sale || p.sale,
+    });
   }
   return [...byEvent.values()].sort(
     (x, y) => x.dateKey.localeCompare(y.dateKey) || x.kind.localeCompare(y.kind),
@@ -60,14 +68,16 @@ function uniquePayouts(payouts: StablePayout[]): StablePayout[] {
 }
 
 /** Records a sale, preferring the full proceeds when reports quote clean and dirty values. */
-function setSell(bond: StableBond, date: DateKey, gross: number) {
-  bond.sellDate = !bond.sellDate || date < bond.sellDate ? date : bond.sellDate;
+function setSell(bond: StableBond, date: DateKey, gross: number, reportedPaid = true) {
+  bond.sellDate = !bond.sellDate || date > bond.sellDate ? date : bond.sellDate;
   if (!(gross > 0)) return;
   const at = bond.payouts.findIndex((p) => p.kind === "principal" && p.dateKey === date);
   if (at < 0) {
-    bond.payouts.push({ dateKey: date, kind: "principal", gross, tds: 0, net: gross });
-  } else if (gross > bond.payouts[at]!.gross) {
-    bond.payouts[at] = { dateKey: date, kind: "principal", gross, tds: 0, net: gross };
+    bond.payouts.push({ dateKey: date, kind: "principal", gross, tds: 0, net: gross, reportedPaid, sale: true });
+  } else {
+    const previous = bond.payouts[at]!;
+    const amount = previous.reportedPaid && !reportedPaid ? previous.gross : Math.max(gross, previous.gross);
+    bond.payouts[at] = { ...previous, gross: amount, net: amount, sale: true, reportedPaid: previous.reportedPaid || reportedPaid };
   }
 }
 
@@ -201,6 +211,7 @@ export function parseWintReport(books: string[][][][]): StableBond[] {
     return /^IN[A-Z0-9]{10}$/.test(isin) ? isin : "";
   };
   const seenBuys = new Set<string>();
+  const seenSales = new Set<string>();
   for (const book of books)
     for (const rows of book) {
       const buys = table(rows, "bond name", "date of investment");
@@ -233,6 +244,8 @@ export function parseWintReport(books: string[][][][]): StableBond[] {
       }
       const flows = table(rows, "name of bond", "transactiontype");
       if (flows) {
+        const upcoming = rows.some((row) => row.some((cell) =>
+          /upcoming cash\s*flow/i.test(cell)));
         for (const row of flows.body) {
           const isin = isinOf(row, flows.cols);
           const date = parseStableDate(cellAt(row, flows.cols, "date"));
@@ -243,11 +256,15 @@ export function parseWintReport(books: string[][][][]): StableBond[] {
           const interest = num(cellAt(row, flows.cols, "interest paid (before tds deduction)")) ?? 0;
           const tds = num(cellAt(row, flows.cols, "tds")) ?? 0;
           const sell = num(cellAt(row, flows.cols, "sell value")) ?? 0;
-          if (type.includes("sell") && sell > 0) setSell(bond, date, sell);
+          if (type.includes("sell order")) {
+            if (upcoming && sell > 0) setSell(bond, date, sell, false);
+            continue;
+          }
+          if (type.includes("sell") && sell > 0) setSell(bond, date, sell, !upcoming);
           if (interest > 0)
-            bond.payouts.push({ dateKey: date, kind: "interest", gross: interest, tds, net: interest - tds });
-          if (principal > 0)
-            bond.payouts.push({ dateKey: date, kind: "principal", gross: principal, tds: 0, net: principal });
+            bond.payouts.push({ dateKey: date, kind: "interest", gross: interest, tds, net: interest - tds, reportedPaid: !upcoming });
+          if (principal > 0 && !sell)
+            bond.payouts.push({ dateKey: date, kind: "principal", gross: principal, tds: 0, net: principal, reportedPaid: !upcoming });
         }
         continue;
       }
@@ -276,6 +293,12 @@ export function parseWintReport(books: string[][][][]): StableBond[] {
           const amount = num(cellAt(row, sold.cols, "sold amount"));
           if (!isin || !date) continue;
           const bond = bondFor(isin, clean(cellAt(row, sold.cols, "bond name")) || isin);
+          const units = num(cellAt(row, sold.cols, "no of units") ?? cellAt(row, sold.cols, "no. of units"));
+          const key = `${isin}|${date}|${units}|${amount}`;
+          if (units && !seenSales.has(key)) {
+            seenSales.add(key);
+            bond.soldUnits = (bond.soldUnits ?? 0) + units;
+          }
           setSell(bond, date, amount ?? 0);
         }
       }
@@ -327,6 +350,7 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
     return current === source;
   };
   const seenBuys = new Set<string>();
+  const seenSales = new Set<string>();
   const seenFallbackBuys = new Set<string>();
   const seenCapitalBuys = new Set<string>();
   const priced = new Map<string, { units: number; cost: number }>();
@@ -337,13 +361,13 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
     priced.set(isin, next);
     bond.price = next.cost / next.units;
   };
-  const pushInterest = (bond: StableBond, date: DateKey, gross: number, tds = 0) => {
+  const pushInterest = (bond: StableBond, date: DateKey, gross: number, tds = 0, reportedPaid = true) => {
     if (gross > 0)
-      bond.payouts.push({ dateKey: date, kind: "interest", gross, tds, net: gross - tds });
+      bond.payouts.push({ dateKey: date, kind: "interest", gross, tds, net: gross - tds, reportedPaid });
   };
-  const pushPrincipal = (bond: StableBond, date: DateKey, gross: number) => {
+  const pushPrincipal = (bond: StableBond, date: DateKey, gross: number, reportedPaid = true) => {
     if (gross > 0)
-      bond.payouts.push({ dateKey: date, kind: "principal", gross, tds: 0, net: gross });
+      bond.payouts.push({ dateKey: date, kind: "principal", gross, tds: 0, net: gross, reportedPaid });
   };
 
   /** Buy/Sell transaction tables in the consolidated investment report. */
@@ -384,7 +408,14 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
           const amount =
             num(cellAt(row, cols, "total value (inr)")) ??
             (price !== undefined && units !== undefined ? price * units : undefined);
-          if (amount !== undefined) setSell(bond, date, amount);
+          if (amount !== undefined) {
+            const key = `${isin}|${date}|${units}|${amount}`;
+            if (units && !seenSales.has(key)) {
+              seenSales.add(key);
+              bond.soldUnits = (bond.soldUnits ?? 0) + units;
+            }
+            setSell(bond, date, amount);
+          }
         }
       }
     }
@@ -433,11 +464,11 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
         const interest = num(cellAt(row, cols, "interest before tds (inr)")) ?? 0;
         const tds = num(cellAt(row, cols, "tds (inr)")) ?? 0;
         if (type === "auto-sell") {
-          setSell(bond, date, principal);
-          pushInterest(bond, date, interest, tds);
+          setSell(bond, date, principal, false);
+          pushInterest(bond, date, interest, tds, false);
         } else {
-          pushInterest(bond, date, interest, tds);
-          if (type !== "interest") pushPrincipal(bond, date, principal);
+          pushInterest(bond, date, interest, tds, false);
+          if (type !== "interest") pushPrincipal(bond, date, principal, false);
         }
       }
     }
@@ -523,10 +554,10 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
         if (type.includes("purchase")) {
           purchases.push({ date, amount: Math.abs(amount) });
         } else if (type.includes("interest received")) {
-          payouts.push({ dateKey: date, kind: "interest", gross: amount, tds: 0, net: amount });
+          payouts.push({ dateKey: date, kind: "interest", gross: amount, tds: 0, net: amount, reportedPaid: true });
         } else if (type.includes("principal received")) {
           if (type.includes("sold")) sales.push({ date, amount });
-          else payouts.push({ dateKey: date, kind: "principal", gross: amount, tds: 0, net: amount });
+          else payouts.push({ dateKey: date, kind: "principal", gross: amount, tds: 0, net: amount, reportedPaid: true });
         }
       }
       i = j - 1;
@@ -587,9 +618,10 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
         }
         const exitValue = num(cellAt(row, cols, "exit value (inr)"));
         const event = lower(cellAt(row, cols, "event type"));
-        if (exit && exitValue !== undefined &&
-          (!event || event.includes("sell") || event.includes("maturity") || event.includes("payout")))
+        if (exit && exitValue !== undefined && (!event || event.includes("sell")))
           setSell(bond, exit, exitValue);
+        else if (exit && exitValue !== undefined && (event.includes("maturity") || event.includes("payout")))
+          pushPrincipal(bond, exit, exitValue);
       }
     }
   };
@@ -646,11 +678,11 @@ export function toInvestmentPlan(
   const minor = (v: number) => Math.round(v * scale);
   const interestDates = bond.payouts
     .filter((p) => p.kind === "interest")
-    .map((p) => p.dateKey);
+    .map((p) => p.dateKey)
+    .filter((date) => date > bond.buyDate!);
   const redemption = bond.payouts.find((p) => p.kind === "principal");
-  const maturityDate = bond.sellDate ?? bond.maturityDate ?? null;
-  const early =
-    bond.sellDate && bond.maturityDate && bond.sellDate < bond.maturityDate;
+  const maturityDate = bond.maturityDate && bond.maturityDate >= bond.buyDate
+    ? bond.maturityDate : null;
   const schedule: ScheduleInput[] = bond.payouts
     .filter((p) => minor(p.gross) > 0)
     .map((p) => ({ dateKey: p.dateKey, kind: p.kind, amount: minor(p.gross) }));
@@ -662,18 +694,17 @@ export function toInvestmentPlan(
     reference: bond.isin,
     listed: true,
     amount: minor(bond.invested),
-    rate: bond.ytm ?? null,
+    rate: bond.ytm !== undefined && bond.ytm >= 0 ? bond.ytm : null,
     payout: bond.frequency ?? payoutSchedule(interestDates),
     buyDate: bond.buyDate,
     maturityDate,
     firstPayoutDate: interestDates[0] ?? null,
     couponAmount: null,
     redemptionAmount: redemption ? minor(redemption.gross) : null,
-    units: bond.units ?? null,
-    faceValue: bond.faceValue != null ? minor(bond.faceValue) : null,
-    cleanPrice: bond.price != null ? minor(bond.price) : null,
+    units: bond.units && bond.units > 0 ? bond.units : null,
+    faceValue: bond.faceValue && minor(bond.faceValue) > 0 ? minor(bond.faceValue) : null,
+    cleanPrice: bond.price && minor(bond.price) > 0 ? minor(bond.price) : null,
     accruedAtBuy: bond.accrued != null ? minor(bond.accrued) : null,
-    ...(early ? { note: `Matures ${bond.maturityDate}` } : {}),
   };
   return { input, schedule };
 }

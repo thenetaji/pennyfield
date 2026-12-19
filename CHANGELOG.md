@@ -4,6 +4,9 @@ All notable changes to Pennyfield. The format follows [Keep a Changelog](https:/
 
 ## [0.10.5] - 2026-12-19
 
+- **Bond reports:** review holdings grouped by provider. Import paid interest and withholding separately from future cashflows. Add matching payout or holdings reports to bonds already in Pennyfield.
+- **iPhone sharing:** share reports to Pennyfield, tap **Done**, and open the app to review the saved files.
+
 ### Fixed
 - **Bond report import:** Stable Bonds reports now parse even when title or metadata rows sit above the column header, dates use day-first or include a time, or column labels drop unit suffixes. Every Stable export is understood and merged per ISIN: investment report (buys, sells and payouts), holdings, upcoming cashflow, interest and payout, capital gains, and per-bond cashflow reports. Wint Wealth master reports also read the sell report, and files are recognised without "Wint" in the filename. The review screen now has **Add reports** to pick the remaining files together, so a share that only brings in one file is recoverable in-app; if one picked file cannot be opened, the readable files still import and the failing filename is shown.
 - **Investment wording and guidance:** cleaned up the investment screens so labels and helpers are shorter and more professional ("Maturity date", "Principal", "Record payment", "Payment schedule"). Added info buttons beside options in the investment, payment and tax forms so each term can be checked in place; Fixed Deposits no longer show a Sale payment type.

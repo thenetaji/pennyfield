@@ -7,6 +7,10 @@ import { haptic, useTokens } from "@pennyfield/theme";
 import { Button, Pressable, Text } from "@pennyfield/ui";
 
 export const GLOSSARY = {
+  reportImport: {
+    title: "Bond reports",
+    body: "For Stable Money, add the investment report and any holdings or cashflow reports. For Wint Wealth, choose the Master Report.",
+  },
   faceValue: {
     title: "Face value",
     body: "Amount the issuer repays per bond at maturity. Interest is calculated on this amount.",
@@ -36,8 +40,8 @@ export const GLOSSARY = {
     body: "Interest rate paid on face value. Your actual return differs if you paid a premium or discount.",
   },
   tds: {
-    title: "TDS",
-    body: "Tax deducted at source on interest, usually 10%. Submit Form 15G or 15H to the issuer if you are eligible to avoid it.",
+    title: "Tax withheld",
+    body: "Tax the issuer deducts from an interest payment before sending it to your account.",
   },
   xirr: {
     title: "Annualised return",
@@ -92,8 +96,8 @@ export const GLOSSARY = {
     body: "Amount returned at maturity. For a cumulative deposit, enter the total value including interest.",
   },
   autoCredit: {
-    title: "Credit to",
-    body: "Account that receives each payment automatically. Choose Off to record payments manually.",
+    title: "Automatic credit",
+    body: "Pennyfield records scheduled payments in the selected account when they are due. This does not move money at your bank.",
   },
   platform: {
     title: "Platform",
@@ -117,15 +121,15 @@ export const GLOSSARY = {
   },
   payoutTypes: {
     title: "Payment types",
-    body: "Interest: interest received. Principal: part of the principal returned. Maturity: principal repaid at maturity. Sale: proceeds from selling before maturity.",
+    body: "Interest is income. Principal is a repayment of the amount invested. Maturity and sale payments close the holding.",
   },
   saleInterest: {
     title: "Interest included",
-    body: "Interest accrued up to the settlement date and included in the sale proceeds.",
+    body: "Interest included in the sale proceeds. Check the amount against your broker’s statement.",
   },
   paymentDate: {
     title: "Payment date",
-    body: "The date the payment was credited or the sale was settled.",
+    body: "Use the date the payment arrived or the sale settled. Recording a sale closes the holding.",
   },
   paidInto: {
     title: "Account",
@@ -133,7 +137,11 @@ export const GLOSSARY = {
   },
   schedule: {
     title: "Payment schedule",
-    body: "Dates and amounts of each interest payment and principal repayment. Edit to match your issuer's schedule.",
+    body: "Expected dates and amounts for interest and principal. Use the issuer’s schedule when you have it.",
+  },
+  payments: {
+    title: "Payments",
+    body: "Upcoming payments are scheduled. Due payments still need to be recorded. Received payments are already in your records.",
   },
   taxRules: {
     title: "Tax rules",
@@ -157,7 +165,7 @@ export function InfoTip({ term, size = 15 }: { term: GlossaryKey; size?: number 
     <>
       <Pressable
         role="button"
-        accessibilityLabel={`What is ${entry.title}`}
+        accessibilityLabel={`About ${entry.title}`}
         hitSlop={10}
         scale={0.9}
         onPress={() => {
@@ -168,36 +176,20 @@ export function InfoTip({ term, size = 15 }: { term: GlossaryKey; size?: number 
         <AppIcon name="info.circle" size={size} color={colors.textTertiary} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <RNPressable
-          accessibilityLabel="Close"
-          onPress={() => setOpen(false)}
-          style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" }}
-        >
-          <RNPressable onPress={() => undefined}>
-            <View
-              className="mx-3 rounded-[24px] bg-surface px-5 pb-4 pt-5"
-              style={{ marginBottom: insets.bottom + 12 }}
-            >
-              <View className="flex-row items-center gap-2.5">
-                <View
-                  className="h-8 w-8 items-center justify-center rounded-[10px]"
-                  style={{ backgroundColor: colors.accentSoft }}
-                >
-                  <AppIcon name="info.circle" size={18} color={colors.accent} />
-                </View>
-                <Text variant="title2">{entry.title}</Text>
-              </View>
-              <Text variant="body" tone="secondary" className="mt-3">
-                {entry.body}
-              </Text>
-              <View className="mt-5">
-                <Button size="lg" variant="secondary" onPress={() => setOpen(false)}>
-                  Close
-                </Button>
-              </View>
-            </View>
-          </RNPressable>
-        </RNPressable>
+        <View className="flex-1 justify-end" style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+          <RNPressable accessible={false} onPress={() => setOpen(false)} className="absolute inset-0" />
+          <View
+            accessibilityViewIsModal
+            className="mx-3 gap-3 rounded-[24px] bg-surface px-5 pb-4 pt-5"
+            style={{ marginBottom: insets.bottom + 12 }}
+          >
+            <Text variant="title2" accessibilityRole="header">{entry.title}</Text>
+            <Text variant="body" tone="secondary">{entry.body}</Text>
+            <Button className="mt-1" variant="secondary" onPress={() => setOpen(false)}>
+              Done
+            </Button>
+          </View>
+        </View>
       </Modal>
     </>
   );

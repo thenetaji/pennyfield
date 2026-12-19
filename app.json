@@ -135,6 +135,7 @@
           }
         ]
       ],
+      "./plugins/with-bond-report-share",
       [
         "expo-share-intent",
         {

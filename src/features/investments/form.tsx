@@ -367,7 +367,7 @@ export function InvestmentForm({
             : withholding >= 100 || !Number.isFinite(withholding)
               ? "Enter a withholding rate below 100%."
               : bond && !canPost && !source?.closedOn
-                ? "Enter interest per payment or a schedule to enable automatic credits."
+                ? "Add payment amounts to turn on automatic credit."
                 : undefined
         }>
           {entered ? (
@@ -402,7 +402,7 @@ export function InvestmentForm({
               keyboardType="decimal-pad" focus={focus} />
           ) : null}
           {canPost ? (
-            <PickRow label="Credit to" info={<InfoTip term="autoCredit" />}
+            <PickRow label="Automatic credit" info={<InfoTip term="autoCredit" />}
               value={accounts.find((a) => a.id === target && !a.archivedAt)?.name ?? "Off"}
               options={[...accountOptions.filter((o) => o.value !== NONE && !accounts.find((a) => a.id === o.value)?.archivedAt),
                 { value: NONE, label: "Off" }]}

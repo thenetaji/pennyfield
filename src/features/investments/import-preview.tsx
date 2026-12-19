@@ -3,13 +3,15 @@ import { useRouter } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Card, showToast, Text } from "@pennyfield/ui";
-import { formatMoney, minorDigits } from "@pennyfield/money";
+import { formatMoney } from "@pennyfield/money";
+import { toDateKey } from "@pennyfield/dates";
 import { useDb } from "@/db/context";
 import { investmentCurrency, listAllInvestments } from "@/db/repos/investments";
-import { parseBondReports, toInvestmentPlan } from "@/lib/investments/stable-import";
-import { useStableImport } from "@/data/hooks/useStableImport";
+import { parseBondReports, STABLE_PLATFORM, WINT_PLATFORM } from "@/lib/investments/stable-import";
+import { prepareBondImport, useStableImport } from "@/data/hooks/useStableImport";
 import { useBondImportStore } from "./bond-import-store";
-import { pickXlsxWorkbooks } from "./pick-xlsx";
+import { InfoTip } from "./info-tip";
+import { pickXlsxWorkbooks, reportReadError } from "./pick-xlsx";
 
 export function BondImportPreview() {
   const router = useRouter();
@@ -19,43 +21,38 @@ export function BondImportPreview() {
   const names = useBondImportStore((s) => s.names);
   const error = useBondImportStore((s) => s.error);
   const set = useBondImportStore((s) => s.set);
+  const append = useBondImportStore((s) => s.append);
   const importBonds = useStableImport();
   const [busy, setBusy] = React.useState(false);
   const [adding, setAdding] = React.useState(false);
   const currency = investmentCurrency(db);
-  const digits = minorDigits(currency);
+  const today = toDateKey(Date.now());
   const existing = listAllInvestments(db);
   const parsed = React.useMemo(() => books ? parseBondReports(books) : [], [books]);
-  const plans = parsed.map((bond) => ({ bond, plan: toInvestmentPlan(bond, { digits }) }));
-  const valid = plans.filter((item) => !("skipped" in item.plan));
-  const skipped = plans.length - valid.length;
-  const finish = () => { set(null); router.back(); };
+  const { ready, skipped } = prepareBondImport(parsed, existing, "INR");
+  const finish = () => {
+    set(null);
+    if (router.canGoBack()) router.back();
+    else router.replace("/investments");
+  };
   const addReports = async () => {
     if (adding || busy) return;
     setAdding(true);
     try {
       const picked = await pickXlsxWorkbooks();
       if (!picked) return;
-      const failure = picked.failed.length
-        ? picked.failed.map((f) => `${f.name}: ${f.message}`).join(" ")
-        : null;
-      if (!picked.books.length && failure) {
-        showToast({ message: failure, haptic: "warning" });
-        return;
-      }
-      set([...(books ?? []), ...picked.books], [...names, ...picked.names], failure);
+      append(picked.books, picked.names, reportReadError(picked));
     } catch (cause) {
       showToast({ message: cause instanceof Error ? cause.message : "Could not read the reports", haptic: "warning" });
     } finally { setAdding(false); }
   };
   const save = () => {
-    if (!books || busy) return;
+    if (!books || busy || adding) return;
     setBusy(true);
     try {
       const result = importBonds(books);
-      set(null);
-      showToast({ message: `${result.create} added, ${result.update} updated${result.skipped.length ? `, ${result.skipped.length} skipped` : ""}` });
-      router.back();
+      showToast({ message: `${result.create} added, ${result.update} updated` });
+      finish();
     } catch (cause) {
       showToast({ message: cause instanceof Error ? cause.message : "Import failed", haptic: "warning" });
     } finally { setBusy(false); }
@@ -63,35 +60,49 @@ export function BondImportPreview() {
   return (
     <ScrollView className="flex-1 bg-bg" contentInsetAdjustmentBehavior="automatic"
       contentContainerClassName="gap-4 px-4 py-4" style={{ paddingBottom: insets.bottom }}>
-      <Text variant="title2">Review bond reports</Text>
-      {names.length ? <Text variant="footnote" tone="secondary">{names.join(", ")}</Text> : null}
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-row items-center gap-2">
+          <Text variant="headline">{names.length} {names.length === 1 ? "report" : "reports"} selected</Text>
+          <InfoTip term="reportImport" />
+        </View>
+        <Button size="sm" variant="secondary" disabled={busy || adding} onPress={() => void addReports()}>
+          {adding ? "Reading…" : "Add reports"}
+        </Button>
+      </View>
       {error ? <Text tone="warning">{error}</Text> : null}
-      {!error && books && !valid.length ? <Text tone="warning">
-        No complete purchases found. Add the investment or cashflow report to complete the import.
+      {skipped.length ? <Text variant="footnote" tone="secondary">
+        Add the Stable investment report or Wint master report to supply the missing purchase details.
+      </Text> : !error && names.length > 0 && !ready.length ? <Text tone="warning">
+        No bonds found in these reports.
       </Text> : null}
-      {valid.length ? <Text variant="subhead" tone="secondary">
-        {valid.length} bond{valid.length === 1 ? "" : "s"} ready{skipped ? ` · ${skipped} incomplete` : ""}
+      {currency !== "INR" && ready.length > 0 ? <Text tone="warning">
+        These reports use INR. Your Investments currency is {currency}.
       </Text> : null}
-      {valid.map(({ bond, plan }) => {
-        if ("skipped" in plan) return null;
-        const match = existing.find((row) => row.platform === bond.platform && row.reference.toUpperCase() === bond.isin.toUpperCase());
-        return <Card key={`${bond.platform}:${bond.isin}`} className="gap-1">
-          <View className="flex-row justify-between gap-3">
-            <Text variant="headline" className="flex-1" numberOfLines={2}>{bond.name}</Text>
-            <Text variant="footnote" tone="secondary">{match ? "Update" : "Add"}</Text>
+      {[STABLE_PLATFORM, WINT_PLATFORM].map((platform) => {
+        const group = ready.filter(({ bond }) => bond.platform === platform);
+        if (!group.length) return null;
+        const added = group.filter((item) => !item.match).length;
+        const received = group.reduce((count, item) => count + item.received.length, 0);
+        const upcoming = group.reduce((count, item) => count + item.schedule.filter((flow) => flow.dateKey > today).length, 0);
+        return <Card key={platform} className="gap-3">
+          <View>
+            <Text variant="headline">{platform}</Text>
+            <Text variant="footnote" tone="secondary">
+              {[added ? `${added} new` : "", group.length > added ? `${group.length - added} to update` : "",
+                received ? `${received} received` : "", upcoming ? `${upcoming} upcoming` : ""].filter(Boolean).join(" · ")}
+            </Text>
           </View>
-          <Text variant="footnote" tone="secondary">{bond.platform} · {bond.isin}</Text>
-          <Text variant="callout" numeric>{formatMoney(plan.input.amount, currency)}</Text>
-          <Text variant="footnote" tone="secondary">
-            Purchased {plan.input.buyDate} · {plan.input.maturityDate ? `Matures ${plan.input.maturityDate}` : "No maturity date"} · {plan.schedule.length} payments
-          </Text>
+          {group.map(({ bond, input }) => (
+            <View key={bond.isin} className="flex-row items-center justify-between gap-3">
+              <Text variant="subhead" className="flex-1" numberOfLines={2}>{input.name}</Text>
+              <Text variant="subhead" numeric>{formatMoney(input.amount, "INR")}</Text>
+            </View>
+          ))}
         </Card>;
       })}
-      <Button size="lg" disabled={!valid.length || busy} onPress={save}>Import {valid.length} bond{valid.length === 1 ? "" : "s"}</Button>
-      <Button size="lg" variant="secondary" disabled={busy || adding} onPress={() => void addReports()}>
-        {adding ? "Reading reports…" : "Add reports"}
+      <Button size="lg" disabled={!ready.length || busy || adding || currency !== "INR"} onPress={save}>
+        {ready.length ? `Import ${ready.length} ${ready.length === 1 ? "bond" : "bonds"}` : "Import bonds"}
       </Button>
-      <Button size="lg" variant="secondary" onPress={finish}>Cancel</Button>
     </ScrollView>
   );
 }

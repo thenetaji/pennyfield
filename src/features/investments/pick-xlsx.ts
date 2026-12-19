@@ -11,14 +11,21 @@ export interface PickedReports {
   failed: { name: string; message: string }[];
 }
 
-async function readAssetBytes(asset: DocumentPicker.DocumentPickerAsset): Promise<Uint8Array> {
+type ReportAsset = Pick<DocumentPicker.DocumentPickerAsset, "name" | "uri" | "file">;
+
+async function readAssetBytes(asset: ReportAsset): Promise<Uint8Array> {
   const uri = asset.uri;
   try {
     if (asset.file) return new Uint8Array(await asset.file.arrayBuffer());
   } catch {
     // Fall through to the native file APIs below.
   }
-  const uris = [uri, decodeURIComponent(uri)];
+  const uris = [uri];
+  try {
+    uris.push(decodeURIComponent(uri));
+  } catch {
+    // A provider can return an unescaped percent sign in a filename.
+  }
   for (const value of new Set(uris)) {
     try {
       const bytes = await new File(value).bytes();
@@ -39,6 +46,29 @@ async function readAssetBytes(asset: DocumentPicker.DocumentPickerAsset): Promis
   throw new Error("The file could not be opened. Copy it into Files on this phone and try again.");
 }
 
+export async function readReportFiles(
+  files: ReportAsset[],
+): Promise<PickedReports> {
+  const picked: PickedReports = { books: [], names: [], failed: [] };
+  for (const asset of files) {
+    try {
+      picked.books.push(reportSheets(await readAssetBytes(asset), asset.name));
+      picked.names.push(asset.name);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not read this file.";
+      picked.failed.push({ name: asset.name, message });
+    }
+  }
+  return picked;
+}
+
+export function reportReadError(picked: PickedReports): string | null {
+  const count = picked.failed.length;
+  if (!count) return null;
+  if (!picked.books.length) return "Couldn’t open the reports. Choose an Excel or CSV file.";
+  return count === 1 ? "One report couldn’t be opened." : `${count} reports couldn’t be opened.`;
+}
+
 /** Picks one or more .xlsx files and returns each workbook as sheets of string rows; null when cancelled. */
 export async function pickXlsxWorkbooks(): Promise<PickedReports | null> {
   const result = await DocumentPicker.getDocumentAsync({
@@ -47,21 +77,7 @@ export async function pickXlsxWorkbooks(): Promise<PickedReports | null> {
     multiple: true,
   });
   if (result.canceled || result.assets.length === 0) return null;
-  const books: string[][][][] = [];
-  const names: string[] = [];
-  const failed: { name: string; message: string }[] = [];
-  for (const asset of result.assets) {
-    const name = asset.name || asset.uri.split("/").at(-1) || "report";
-    try {
-      const bytes = await readAssetBytes(asset);
-      books.push(reportSheets(bytes, name));
-      names.push(name);
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "Could not read this file.";
-      failed.push({ name, message });
-    }
-  }
-  return { books, names, failed };
+  return readReportFiles(result.assets);
 }
 
 /** A workbook's sheets as rows of strings. */

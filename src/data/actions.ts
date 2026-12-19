@@ -138,6 +138,7 @@ export function createActions(db: Db) {
       updatePayout: write(investments.updatePayout),
       deletePayout: write(investments.deletePayout),
       setSchedule: write(investments.setSchedule),
+      saveImportedBond: write(investments.saveImportedBond),
     },
     settings: {
       set: <K extends settings.SettingKey>(
