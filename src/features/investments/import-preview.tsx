@@ -9,6 +9,7 @@ import { investmentCurrency, listAllInvestments } from "@/db/repos/investments";
 import { parseBondReports, toInvestmentPlan } from "@/lib/investments/stable-import";
 import { useStableImport } from "@/data/hooks/useStableImport";
 import { useBondImportStore } from "./bond-import-store";
+import { pickXlsxWorkbooks } from "./pick-xlsx";
 
 export function BondImportPreview() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export function BondImportPreview() {
   const set = useBondImportStore((s) => s.set);
   const importBonds = useStableImport();
   const [busy, setBusy] = React.useState(false);
+  const [adding, setAdding] = React.useState(false);
   const currency = investmentCurrency(db);
   const digits = minorDigits(currency);
   const existing = listAllInvestments(db);
@@ -28,6 +30,17 @@ export function BondImportPreview() {
   const valid = plans.filter((item) => !("skipped" in item.plan));
   const skipped = plans.length - valid.length;
   const finish = () => { set(null); router.back(); };
+  const addReports = async () => {
+    if (adding || busy) return;
+    setAdding(true);
+    try {
+      const picked = await pickXlsxWorkbooks();
+      if (!picked) return;
+      set([...(books ?? []), ...picked.books], [...names, ...picked.names]);
+    } catch (cause) {
+      showToast({ message: cause instanceof Error ? cause.message : "Could not read the reports", haptic: "warning" });
+    } finally { setAdding(false); }
+  };
   const save = () => {
     if (!books || busy) return;
     setBusy(true);
@@ -47,7 +60,7 @@ export function BondImportPreview() {
       {names.length ? <Text variant="footnote" tone="secondary">{names.join(", ")}</Text> : null}
       {error ? <Text tone="warning">{error}</Text> : null}
       {!error && books && !valid.length ? <Text tone="warning">
-        No complete bond purchases found. Share all your Stable Bonds reports together, or a Wint Wealth master report.
+        No complete bond purchases found yet. Tap Add reports to pick the investment or cashflow report as well — Stable Bonds has no single consolidated file. A Wint Wealth master report works on its own.
       </Text> : null}
       {valid.length ? <Text variant="subhead" tone="secondary">
         {valid.length} bond{valid.length === 1 ? "" : "s"} ready to import{skipped ? ` · ${skipped} incomplete` : ""}. Review before adding.
@@ -68,6 +81,9 @@ export function BondImportPreview() {
         </Card>;
       })}
       <Button size="lg" disabled={!valid.length || busy} onPress={save}>Import {valid.length} bond{valid.length === 1 ? "" : "s"}</Button>
+      <Button size="lg" variant="secondary" disabled={busy || adding} onPress={() => void addReports()}>
+        {adding ? "Reading reports…" : "Add reports"}
+      </Button>
       <Button size="lg" variant="secondary" onPress={finish}>Cancel</Button>
     </ScrollView>
   );

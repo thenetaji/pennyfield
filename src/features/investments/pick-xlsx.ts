@@ -5,8 +5,13 @@ import { strFromU8, unzipSync } from "fflate";
 import { parseCsv } from "@/lib/csv/csv";
 import { readXlsxRows } from "@/lib/investments/xlsx";
 
+export interface PickedReports {
+  books: string[][][][];
+  names: string[];
+}
+
 /** Picks one or more .xlsx files and returns each workbook as sheets of string rows; null when cancelled. */
-export async function pickXlsxWorkbooks(): Promise<string[][][][] | null> {
+export async function pickXlsxWorkbooks(): Promise<PickedReports | null> {
   const result = await DocumentPicker.getDocumentAsync({
     type: [
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -19,13 +24,15 @@ export async function pickXlsxWorkbooks(): Promise<string[][][][] | null> {
   });
   if (result.canceled || result.assets.length === 0) return null;
   const books: string[][][][] = [];
+  const names: string[] = [];
   for (const asset of result.assets) {
     const bytes = asset.file
       ? new Uint8Array(await asset.file.arrayBuffer())
       : await new File(asset.uri).bytes();
     books.push(reportSheets(bytes, asset.name));
+    names.push(asset.name);
   }
-  return books;
+  return { books, names };
 }
 
 /** A workbook's sheets as rows of strings. */

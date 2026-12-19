@@ -5,7 +5,7 @@ All notable changes to Pennyfield. The format follows [Keep a Changelog](https:/
 ## [0.10.5] - 2026-12-19
 
 ### Fixed
-- **Bond report import:** Stable Bonds reports now parse even when title or metadata rows sit above the column header, dates use day-first or include a time, or column labels drop unit suffixes. Every Stable export is understood and merged per ISIN: investment report (buys, sells and payouts), holdings, upcoming cashflow, interest and payout, capital gains, and per-bond cashflow reports. Wint Wealth master reports also read the sell report, and files are recognised without "Wint" in the filename. Sharing several reports at once no longer drops files.
+- **Bond report import:** Stable Bonds reports now parse even when title or metadata rows sit above the column header, dates use day-first or include a time, or column labels drop unit suffixes. Every Stable export is understood and merged per ISIN: investment report (buys, sells and payouts), holdings, upcoming cashflow, interest and payout, capital gains, and per-bond cashflow reports. Wint Wealth master reports also read the sell report, and files are recognised without "Wint" in the filename. The review screen now has **Add reports** to pick the remaining files together, so a share that only brings in one file is recoverable in-app.
 
 ## [0.10.4] - 2026-12-19
 

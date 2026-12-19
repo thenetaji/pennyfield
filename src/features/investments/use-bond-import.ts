@@ -9,9 +9,9 @@ export function useBondImport(_currency: string): () => Promise<void> {
   const set = useBondImportStore((s) => s.set);
   return async () => {
     try {
-      const books = await pickXlsxWorkbooks();
-      if (!books) return;
-      set(books);
+      const picked = await pickXlsxWorkbooks();
+      if (!picked) return;
+      set(picked.books, picked.names);
       router.push("/investments/import-preview");
     } catch (error) {
       showToast({ message: error instanceof Error ? error.message : "Could not read the reports", haptic: "warning" });
