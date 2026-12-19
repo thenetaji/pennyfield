@@ -169,7 +169,7 @@ jobs:
 
       # Ad-hoc signing (inside-out) lets SideStore read the App Group entitlements before it re-signs.
       - name: Ad-hoc codesign
-        run: node ../../tooling/ci/apps.mjs codesign-ios
+        run: node tooling/ci/apps.mjs codesign-ios
 
       - name: Package IPA
         run: |
