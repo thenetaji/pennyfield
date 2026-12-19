@@ -11,7 +11,11 @@ export function useBondImport(_currency: string): () => Promise<void> {
     try {
       const picked = await pickXlsxWorkbooks();
       if (!picked) return;
-      set(picked.books, picked.names);
+      const failure = picked.failed.length
+        ? picked.failed.map((f) => `${f.name}: ${f.message}`).join(" ")
+        : null;
+      if (!picked.books.length && failure) throw new Error(failure);
+      set(picked.books, picked.names, failure);
       router.push("/investments/import-preview");
     } catch (error) {
       showToast({ message: error instanceof Error ? error.message : "Could not read the reports", haptic: "warning" });

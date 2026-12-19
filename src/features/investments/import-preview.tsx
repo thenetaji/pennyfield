@@ -36,7 +36,14 @@ export function BondImportPreview() {
     try {
       const picked = await pickXlsxWorkbooks();
       if (!picked) return;
-      set([...(books ?? []), ...picked.books], [...names, ...picked.names]);
+      const failure = picked.failed.length
+        ? picked.failed.map((f) => `${f.name}: ${f.message}`).join(" ")
+        : null;
+      if (!picked.books.length && failure) {
+        showToast({ message: failure, haptic: "warning" });
+        return;
+      }
+      set([...(books ?? []), ...picked.books], [...names, ...picked.names], failure);
     } catch (cause) {
       showToast({ message: cause instanceof Error ? cause.message : "Could not read the reports", haptic: "warning" });
     } finally { setAdding(false); }

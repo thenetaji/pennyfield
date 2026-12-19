@@ -8,35 +8,69 @@ import { readXlsxRows } from "@/lib/investments/xlsx";
 export interface PickedReports {
   books: string[][][][];
   names: string[];
+  failed: { name: string; message: string }[];
+}
+
+async function readAssetBytes(asset: DocumentPicker.DocumentPickerAsset): Promise<Uint8Array> {
+  const uri = asset.uri;
+  try {
+    if (asset.file) return new Uint8Array(await asset.file.arrayBuffer());
+  } catch {
+    // Fall through to the native file APIs below.
+  }
+  const uris = [uri, decodeURIComponent(uri)];
+  for (const value of new Set(uris)) {
+    try {
+      const bytes = await new File(value).bytes();
+      if (bytes.length > 0) return bytes;
+    } catch {
+      // Try the next way to read the picked file.
+    }
+  }
+  try {
+    const response = await fetch(uri);
+    if (response.ok) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length > 0) return bytes;
+    }
+  } catch {
+    // Report the common error below.
+  }
+  throw new Error("The file could not be opened. Copy it into Files on this phone and try again.");
 }
 
 /** Picks one or more .xlsx files and returns each workbook as sheets of string rows; null when cancelled. */
 export async function pickXlsxWorkbooks(): Promise<PickedReports | null> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: [
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "application/octet-stream",
-      "text/csv",
-      "application/csv",
-    ],
+    type: "*/*",
     copyToCacheDirectory: true,
     multiple: true,
   });
   if (result.canceled || result.assets.length === 0) return null;
   const books: string[][][][] = [];
   const names: string[] = [];
+  const failed: { name: string; message: string }[] = [];
   for (const asset of result.assets) {
-    const bytes = asset.file
-      ? new Uint8Array(await asset.file.arrayBuffer())
-      : await new File(asset.uri).bytes();
-    books.push(reportSheets(bytes, asset.name));
-    names.push(asset.name);
+    const name = asset.name || asset.uri.split("/").at(-1) || "report";
+    try {
+      const bytes = await readAssetBytes(asset);
+      books.push(reportSheets(bytes, name));
+      names.push(name);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not read this file.";
+      failed.push({ name, message });
+    }
   }
-  return { books, names };
+  return { books, names, failed };
 }
 
 /** A workbook's sheets as rows of strings. */
 export function xlsxSheets(bytes: Uint8Array): string[][][] {
+  if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+    if (bytes.length >= 4 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0)
+      throw new Error("This is an old .xls file. Export it as .xlsx and try again.");
+    throw new Error("This is not a valid Excel workbook.");
+  }
   const entries = unzipSync(bytes, {
     filter: (f) => f.name === "xl/sharedStrings.xml" || f.name.startsWith("xl/worksheets/sheet"),
   });
@@ -54,7 +88,6 @@ export function reportSheets(bytes: Uint8Array, name: string): string[][][] {
       rows.unshift(["Wint Wealth"]);
     return [rows];
   }
-  if (/\.xlsx$/i.test(name) || /\.xlsm$/i.test(name) ||
-      (bytes[0] === 0x50 && bytes[1] === 0x4b)) return xlsxSheets(bytes);
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return xlsxSheets(bytes);
   throw new Error("Share an Excel or CSV bond report.");
 }
