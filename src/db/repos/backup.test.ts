@@ -18,7 +18,7 @@ import { createBudget } from "./budgets";
 import { setRate } from "./fx";
 import { createPerson, outstandingByPerson } from "./people";
 import { getAllSettings, getSetting, setSetting } from "./settings";
-import { createTag, listTags } from "./tags";
+import { createTag, createTagGroup, listTagGroups, listTags } from "./tags";
 import { createTransaction } from "./transactions";
 
 const NOW = Date.UTC(2026, 9, 6, 12);
@@ -89,6 +89,7 @@ describe("exportBackup", () => {
         "people",
         "recurring_rules",
         "settings",
+        "tag_groups",
         "tags",
         "title_memory",
         "transaction_splits",
@@ -215,6 +216,37 @@ describe("restoreBackup", () => {
     expect(target.select().from(transactions).all().length).toBe(
       old.tables.transactions.length,
     );
+  });
+});
+
+describe("tag groups in backups", () => {
+  it("round-trips groups and each tag's group", () => {
+    const source = createTestDb();
+    const project = createTagGroup(source, { name: "Project", exclusive: false });
+    createTag(source, { name: "Alpha", color: "blue", groupId: project.id });
+    createTag(source, { name: "Free", color: "red" });
+    const target = createTestDb({ seed: false });
+    restoreBackup(target, serializeBackup(exportBackup(source, { now: NOW })));
+    expect(listTagGroups(target)).toEqual(listTagGroups(source));
+    expect(listTags(target).map((t) => [t.name, t.groupId])).toEqual([
+      ["Alpha", project.id],
+      ["Free", null],
+    ]);
+  });
+
+  it("restores a backup made before tag groups existed", () => {
+    const source = createTestDb();
+    createTag(source, { name: "Trip", color: "cyan" });
+    const backup = JSON.parse(
+      serializeBackup(exportBackup(source, { now: NOW })),
+    ) as ReturnType<typeof exportBackup>;
+    backup.schemaVersion = SCHEMA_VERSION - 1;
+    delete backup.tables.tag_groups;
+    for (const row of backup.tables.tags ?? []) delete row.groupId;
+    const target = createTestDb({ seed: false });
+    restoreBackup(target, backup);
+    expect(listTagGroups(target)).toEqual([]);
+    expect(listTags(target).map((t) => [t.name, t.groupId])).toEqual([["Trip", null]]);
   });
 });
 

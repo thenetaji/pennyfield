@@ -9,7 +9,7 @@ import {
   Text,
 } from "@pennyfield/ui";
 import { StackedBars } from "@pennyfield/charts/components";
-import { useMonthlyTrend } from "@/data/hooks";
+import { useMonthlyTrend, useTagGroups } from "@/data/hooks";
 import type { BreakdownBy, InsightsScope } from "@/lib/insights";
 import {
   monthShort,
@@ -20,7 +20,7 @@ import {
 import { formatMoney, formatMoneyForSpeech } from "@pennyfield/money";
 import { haptic, useTokens } from "@pennyfield/theme";
 
-import { asColorKey, BREAKDOWN_LABELS } from "./breakdown-model";
+import { asColorKey, breakdownPhrase } from "./breakdown-model";
 
 const COUNTS = [6, 12] as const;
 
@@ -47,6 +47,7 @@ function TrendCard({
   const [scrub, setScrub] = React.useState<number | null>(null);
   const [highlight, setHighlight] = React.useState<number | null>(null);
   const trend = useMonthlyTrend(endRef, count, kind, by, settings, scope);
+  const byPhrase = breakdownPhrase(by, useTagGroups());
   const { currency, series, months } = trend;
 
   const colors = React.useMemo(
@@ -103,7 +104,7 @@ function TrendCard({
       <Card className="mx-4 px-4 pb-3 pt-3">
         <View className="flex-row items-baseline justify-between">
           <Text variant="footnote" tone="secondary">
-            {`By ${BREAKDOWN_LABELS[by].toLowerCase()}`}
+            {`By ${byPhrase}`}
           </Text>
           <Text variant="footnote" tone="tertiary" numeric>
             {`Avg ${money(average)}/month`}
@@ -119,7 +120,7 @@ function TrendCard({
           onSelect={setScrub}
           highlight={highlight}
           formatLabel={label}
-          accessibilityLabel={`Monthly ${noun} by ${BREAKDOWN_LABELS[by].toLowerCase()}, last ${count} months, average ${formatMoneyForSpeech(average, currency, { sign: "none", locale })}${first !== undefined && first > 0 ? `, ${last >= first ? "up" : "down"} ${Math.abs(Math.round(((last - first) * 100) / first))} percent since the first month` : ""}`}
+          accessibilityLabel={`Monthly ${noun} by ${byPhrase}, last ${count} months, average ${formatMoneyForSpeech(average, currency, { sign: "none", locale })}${first !== undefined && first > 0 ? `, ${last >= first ? "up" : "down"} ${Math.abs(Math.round(((last - first) * 100) / first))} percent since the first month` : ""}`}
         />
         <View className="flex-row flex-wrap gap-x-4 gap-y-2 pb-3 pt-1">
           {series.map((s, i) => {

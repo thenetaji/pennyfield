@@ -6,6 +6,7 @@ import {
   Amount,
   ListGroup,
   ListRow,
+  OptionPicker,
   SegmentedControl,
   showToast,
   Card,
@@ -17,6 +18,7 @@ import {
   useSettings,
   useTagTotals,
   useTodayKey,
+  useTagGroups,
   useTagTransactions,
   useTags,
 } from "@/data/hooks";
@@ -61,6 +63,8 @@ export function TagScreen() {
   const totals = useTagTotals(ALL);
   const items = useTagTransactions(id);
   const tag = tags.find((t) => t.id === id);
+  const groups = useTagGroups();
+  const [pickingGroup, setPickingGroup] = React.useState(false);
   const total = totals.find((t) => t.tag.id === id);
   const leaving = React.useRef(false);
   const settings = useSettings();
@@ -290,8 +294,27 @@ export function TagScreen() {
 
       <Stagger index={3}>
         <ListGroup>
+          <ListRow
+            label="Group"
+            value={groups.find((g) => g.id === tag.groupId)?.name ?? "None"}
+            chevron
+            onPress={() => setPickingGroup(true)}
+          />
+        </ListGroup>
+        <ListGroup>
           <ListRow label="Delete tag" destructive centered onPress={remove} />
         </ListGroup>
+        <OptionPicker<string | null>
+          visible={pickingGroup}
+          title="Group"
+          options={[
+            { value: null, label: "None" },
+            ...groups.map((g) => ({ value: g.id, label: g.name })),
+          ]}
+          selected={tag.groupId}
+          onSelect={(groupId) => actions.tags.update(tag.id, { groupId })}
+          onClose={() => setPickingGroup(false)}
+        />
       </Stagger>
     </ScrollView>
   );

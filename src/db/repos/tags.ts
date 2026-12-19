@@ -2,7 +2,14 @@ import { and, asc, between, eq, inArray, sql } from "drizzle-orm";
 import { convertWithRates } from "@pennyfield/money";
 import { ValidationError } from "../errors";
 import { newId } from "@pennyfield/data";
-import { tags, transactionTags, transactions, type TagRow } from "../schema";
+import {
+  tagGroups,
+  tags,
+  transactionTags,
+  transactions,
+  type TagGroupRow,
+  type TagRow,
+} from "../schema";
 import type { Db } from "../types";
 import { getRateLookup } from "./fx";
 import { getSetting } from "./settings";
@@ -11,6 +18,8 @@ export interface TagInput {
   name: string;
   /** A category palette key, e.g. 'blue'. */
   color: string;
+  /** Tag group to file the tag under; omitted or null is a free tag. */
+  groupId?: string | null;
 }
 
 export type TagPatch = Partial<TagInput>;
@@ -56,28 +65,175 @@ export function listTags(db: Db): TagRow[] {
 
 export function createTag(db: Db, input: TagInput, now = Date.now()): TagRow {
   const name = assertName(db, input.name);
-  const row: TagRow = { id: newId(), name, color: input.color, createdAt: now };
+  const groupId = input.groupId ?? null;
+  if (groupId !== null) assertGroup(db, groupId);
+  const row: TagRow = {
+    id: newId(),
+    name,
+    color: input.color,
+    groupId,
+    createdAt: now,
+  };
   db.insert(tags).values(row).run();
   return row;
 }
 
 export function updateTag(db: Db, id: string, patch: TagPatch): void {
-  if (!getTag(db, id)) throw new ValidationError("tag_not_found");
+  const current = getTag(db, id);
+  if (!current) throw new ValidationError("tag_not_found");
   const name =
     patch.name === undefined ? undefined : assertName(db, patch.name, id);
-  if (name === undefined && patch.color === undefined) return;
-  db.update(tags)
-    .set({
-      ...(name !== undefined && { name }),
-      ...(patch.color !== undefined && { color: patch.color }),
-    })
-    .where(eq(tags.id, id))
-    .run();
+  if (patch.groupId != null) assertGroup(db, patch.groupId);
+  const moves = patch.groupId !== undefined && patch.groupId !== current.groupId;
+  if (name === undefined && patch.color === undefined && !moves) return;
+  db.transaction((tx) => {
+    tx.update(tags)
+      .set({
+        ...(name !== undefined && { name }),
+        ...(patch.color !== undefined && { color: patch.color }),
+        ...(moves && { groupId: patch.groupId ?? null }),
+      })
+      .where(eq(tags.id, id))
+      .run();
+    // A tag that leaves its group can no longer be that group's default.
+    if (moves && current.groupId !== null)
+      tx.update(tagGroups)
+        .set({ defaultTagId: null })
+        .where(
+          and(
+            eq(tagGroups.id, current.groupId),
+            eq(tagGroups.defaultTagId, id),
+          ),
+        )
+        .run();
+  });
 }
 
 /** Deleting a tag only removes it from transactions; the transactions stay. */
 export function deleteTag(db: Db, id: string): void {
-  db.delete(tags).where(eq(tags.id, id)).run();
+  db.transaction((tx) => {
+    tx.update(tagGroups)
+      .set({ defaultTagId: null })
+      .where(eq(tagGroups.defaultTagId, id))
+      .run();
+    tx.delete(tags).where(eq(tags.id, id)).run();
+  });
+}
+
+export interface TagGroupInput {
+  name: string;
+  /** One tag per entry (default) or several. */
+  exclusive?: boolean;
+  /** A tag already in the group that new entries start with. */
+  defaultTagId?: string | null;
+}
+
+export type TagGroupPatch = Partial<TagGroupInput>;
+
+function assertGroup(db: Db, id: string): TagGroupRow {
+  const group = getTagGroup(db, id);
+  if (!group) throw new ValidationError("tag_group_not_found");
+  return group;
+}
+
+function assertGroupName(db: Db, name: string, excludingId?: string): string {
+  const clean = normName(name);
+  if (clean === "")
+    throw new ValidationError("invalid_input", "group name is required");
+  const clash = db
+    .select({ id: tagGroups.id })
+    .from(tagGroups)
+    .where(sql`lower(${tagGroups.name}) = ${clean.toLowerCase()}`)
+    .all()
+    .some((row) => row.id !== excludingId);
+  if (clash) throw new ValidationError("duplicate_name");
+  return clean;
+}
+
+/** The default must be a tag in the same group. */
+function assertDefault(db: Db, groupId: string, tagId: string): void {
+  const tag = getTag(db, tagId);
+  if (!tag) throw new ValidationError("tag_not_found");
+  if (tag.groupId !== groupId)
+    throw new ValidationError("invalid_input", "default tag is not in the group");
+}
+
+export function getTagGroup(db: Db, id: string): TagGroupRow | undefined {
+  return db.select().from(tagGroups).where(eq(tagGroups.id, id)).get();
+}
+
+/** In the user's order, then by name. */
+export function listTagGroups(db: Db): TagGroupRow[] {
+  return db
+    .select()
+    .from(tagGroups)
+    .orderBy(asc(tagGroups.sortOrder), sql`lower(${tagGroups.name}) asc`)
+    .all();
+}
+
+export function createTagGroup(
+  db: Db,
+  input: TagGroupInput,
+  now = Date.now(),
+): TagGroupRow {
+  const name = assertGroupName(db, input.name);
+  const last = db
+    .select({ max: sql<number | null>`max(${tagGroups.sortOrder})` })
+    .from(tagGroups)
+    .get();
+  // A new group has no tags yet, so it cannot have a default.
+  const row: TagGroupRow = {
+    id: newId(),
+    name,
+    exclusive: input.exclusive ?? true,
+    defaultTagId: null,
+    sortOrder: (last?.max ?? -1) + 1,
+    createdAt: now,
+  };
+  db.insert(tagGroups).values(row).run();
+  return row;
+}
+
+export function updateTagGroup(
+  db: Db,
+  id: string,
+  patch: TagGroupPatch,
+): void {
+  assertGroup(db, id);
+  const name =
+    patch.name === undefined ? undefined : assertGroupName(db, patch.name, id);
+  if (patch.defaultTagId != null) assertDefault(db, id, patch.defaultTagId);
+  if (
+    name === undefined &&
+    patch.exclusive === undefined &&
+    patch.defaultTagId === undefined
+  )
+    return;
+  db.update(tagGroups)
+    .set({
+      ...(name !== undefined && { name }),
+      ...(patch.exclusive !== undefined && { exclusive: patch.exclusive }),
+      ...(patch.defaultTagId !== undefined && {
+        defaultTagId: patch.defaultTagId,
+      }),
+    })
+    .where(eq(tagGroups.id, id))
+    .run();
+}
+
+/** The group goes; its tags stay as free tags, still on their transactions. */
+export function deleteTagGroup(db: Db, id: string): void {
+  db.transaction((tx) => {
+    tx.update(tags).set({ groupId: null }).where(eq(tags.groupId, id)).run();
+    tx.delete(tagGroups).where(eq(tagGroups.id, id)).run();
+  });
+}
+
+/** Tag ids a new entry starts with: each group's default, in group order. */
+export function defaultTagIds(db: Db): string[] {
+  return listTagGroups(db)
+    .map((g) => g.defaultTagId)
+    .filter((id): id is string => id !== null);
 }
 
 /** Finds a tag by name (ignoring case) or creates it. */

@@ -220,6 +220,7 @@ function Navigator() {
         />
         <Stack.Screen name="tags/index" options={push("Tags")} />
         <Stack.Screen name="tags/[id]" options={push("Tag")} />
+        <Stack.Screen name="tags/group/[id]" options={push("Group")} />
         <Stack.Screen name="business" options={push("Business")} />
         <Stack.Screen name="investments/index" options={push("Investments")} />
         <Stack.Screen name="investments/tax" options={push("Tax by year")} />

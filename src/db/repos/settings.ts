@@ -23,6 +23,7 @@ import {
   type HomeSectionPref,
 } from "@/lib/home/layout";
 import type { TaxRulesSetting } from "@/lib/investments/tax";
+import { normalizeSavedViews, type SavedView } from "@/lib/insights/views";
 
 export { ICON_BACKGROUNDS, ICON_STYLES };
 export type { IconBackground, IconStyle };
@@ -154,6 +155,8 @@ export interface SettingsMap {
   auto_backup_at: number | null;
   /** Why the last automatic backup failed; cleared by the next success. */
   auto_backup_error: string | null;
+  /** Breakdowns pinned to the top of Insights, oldest first. */
+  insights_views: SavedView[];
 }
 
 export type SettingKey = keyof SettingsMap;
@@ -214,6 +217,7 @@ export const DEFAULT_SETTINGS: Readonly<SettingsMap> = {
   auto_backup_folder_name: null,
   auto_backup_at: null,
   auto_backup_error: null,
+  insights_views: [],
 };
 
 const LOOK_VERSION = 4;
@@ -267,6 +271,8 @@ function decode<K extends SettingKey>(
     if (key === "home_layout")
       return normalizeHomeLayout(value) as SettingsMap[K];
     if (key === "pockets") return normalizePockets(value) as SettingsMap[K];
+    if (key === "insights_views")
+      return normalizeSavedViews(value) as SettingsMap[K];
     if (
       key === "funded_accounts" &&
       (!Array.isArray(value) || value.some((v) => typeof v !== "string"))

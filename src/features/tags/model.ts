@@ -191,3 +191,67 @@ export function profitSummary(
       .sort((a, b) => b.month.localeCompare(a.month)),
   };
 }
+
+type GroupLike = { id: string; name: string; exclusive: boolean; defaultTagId: string | null };
+type TagLike = { id: string; groupId: string | null };
+
+/**
+ * Tags in the order the picker shows them: one section per tag group (in group order), then free tags.
+ * Empty groups are left out; the free section has a null group.
+ */
+export function tagSections<G extends GroupLike, T extends TagLike>(
+  groups: readonly G[],
+  tags: readonly T[],
+): { group: G | null; tags: T[] }[] {
+  const known = new Set(groups.map((g) => g.id));
+  const sections: { group: G | null; tags: T[] }[] = groups
+    .map((group) => ({ group, tags: tags.filter((t) => t.groupId === group.id) }))
+    .filter((s) => s.tags.length > 0);
+  const free = tags.filter((t) => t.groupId === null || !known.has(t.groupId));
+  if (free.length > 0) sections.push({ group: null, tags: free });
+  return sections;
+}
+
+/**
+ * Turns a tag on or off. Turning on a tag in a one-per-entry group turns off the group's other tags.
+ */
+export function toggleTag(
+  selected: readonly string[],
+  tagId: string,
+  tags: readonly TagLike[],
+  groups: readonly GroupLike[],
+): string[] {
+  if (selected.includes(tagId)) return selected.filter((id) => id !== tagId);
+  const groupId = tags.find((t) => t.id === tagId)?.groupId ?? null;
+  const group = groupId ? groups.find((g) => g.id === groupId) : undefined;
+  const kept =
+    group?.exclusive === true
+      ? selected.filter(
+          (id) => tags.find((t) => t.id === id)?.groupId !== group.id,
+        )
+      : selected;
+  return [...kept, tagId];
+}
+
+/** Tags a new entry starts with: each group's default, when that tag still sits in the group. */
+export function defaultTags(
+  groups: readonly GroupLike[],
+  tags: readonly TagLike[],
+): string[] {
+  return groups
+    .map((g) => g.defaultTagId)
+    .filter(
+      (id, i): id is string =>
+        id !== null && tags.some((t) => t.id === id && t.groupId === groups[i]?.id),
+    );
+}
+
+/** "One per entry, starts as Work" or "Several per entry". */
+export function groupSummary(
+  group: GroupLike,
+  tags: readonly { id: string; name: string }[],
+): string {
+  if (!group.exclusive) return "Several per entry";
+  const start = tags.find((t) => t.id === group.defaultTagId);
+  return start ? `One per entry, starts as ${start.name}` : "One per entry";
+}

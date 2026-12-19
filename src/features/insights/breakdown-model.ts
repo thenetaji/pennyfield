@@ -1,13 +1,17 @@
 import type { DonutDatum } from "@pennyfield/charts/components";
 import type { BreakdownSlice } from "@/data/hooks";
-import type { BreakdownBy } from "@/lib/insights";
+import {
+  tagGroupIdOf,
+  type BaseBreakdownBy,
+  type BreakdownBy,
+} from "@/lib/insights";
 import { formatMoney } from "@pennyfield/money";
 import { categoryColors, categoryKeys } from "@pennyfield/theme";
 import type { CategoryColorKey } from "@pennyfield/theme";
 
 import { DONUT_LIMIT, OTHER_KEY, type Formatting } from "./model";
 
-export const BREAKDOWN_LABELS: Record<BreakdownBy, string> = {
+export const BREAKDOWN_LABELS: Record<BaseBreakdownBy, string> = {
   category: "Category",
   group: "Group",
   side: "Business / personal",
@@ -21,14 +25,37 @@ export const asColorKey = (value: string | undefined): CategoryColorKey =>
     ? (value as CategoryColorKey)
     : "gray";
 
-/** "Spending by group", "Income by account". */
+/** A tag group as the breakdown needs it. */
+export type NamedGroup = { id: string; name: string };
+
+/** "Group", "Account", or a tag group's own name ("Tag group" once it is gone). */
+export function breakdownLabel(
+  by: BreakdownBy,
+  groups: readonly NamedGroup[] = [],
+): string {
+  const id = tagGroupIdOf(by);
+  if (id === null) return BREAKDOWN_LABELS[by as BaseBreakdownBy];
+  return groups.find((g) => g.id === id)?.name ?? "Tag group";
+}
+
+/** The label inside a sentence: fixed labels in lower case, a user's group name as they wrote it. */
+export function breakdownPhrase(
+  by: BreakdownBy,
+  groups: readonly NamedGroup[] = [],
+): string {
+  const label = breakdownLabel(by, groups);
+  return tagGroupIdOf(by) === null ? label.toLowerCase() : label;
+}
+
+/** "Spending by group", "Income by account", "Spending by For". */
 export function breakdownTitle(
   by: BreakdownBy,
   kind: "expense" | "income",
+  groups: readonly NamedGroup[] = [],
 ): string {
   if (by === "category")
     return kind === "income" ? "Income by source" : "Spending by category";
-  return `${kind === "income" ? "Income" : "Spending"} by ${BREAKDOWN_LABELS[by].toLowerCase()}`;
+  return `${kind === "income" ? "Income" : "Spending"} by ${breakdownPhrase(by, groups)}`;
 }
 
 /**
@@ -84,8 +111,9 @@ export function breakdownSummary(
   slices: readonly BreakdownSlice[],
   by: BreakdownBy,
   kind: "expense" | "income",
+  groups: readonly NamedGroup[] = [],
 ): string {
-  const head = breakdownTitle(by, kind);
+  const head = breakdownTitle(by, kind, groups);
   if (slices.length === 0) return `${head}: nothing in this period`;
   return `${head}: ${slices
     .slice(0, DONUT_LIMIT)

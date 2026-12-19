@@ -9,7 +9,7 @@ import {
   type PeriodType,
 } from "@pennyfield/dates";
 import {
-  BREAKDOWN_BYS,
+  isBreakdownBy,
   type BreakdownBy,
   type InsightsScope,
 } from "@/lib/insights";
@@ -136,9 +136,9 @@ function parseSide(value: string | undefined): "business" | "personal" | null {
   return value === "business" || value === "personal" ? value : null;
 }
 
-/** `?by=` as a breakdown dimension; anything else is the category breakdown. */
+/** `?by=` as a breakdown dimension (a fixed one or `tg:<group id>`); anything else is the category breakdown. */
 export function parseBreakdownBy(value: string | undefined): BreakdownBy {
-  return BREAKDOWN_BYS.find((by) => by === value) ?? "category";
+  return isBreakdownBy(value) ? value : "category";
 }
 
 /** `?account=` and `?tag=` as a scope; blank values mean everything. */

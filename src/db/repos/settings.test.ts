@@ -76,6 +76,7 @@ describe("settings", () => {
         "auto_backup_folder_name",
         "auto_backup_at",
         "auto_backup_error",
+        "insights_views",
       ].sort(),
     );
   });

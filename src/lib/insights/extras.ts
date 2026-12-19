@@ -15,6 +15,8 @@ export interface DetailedLine extends FlatLine {
   transactionId: string;
   title: string;
   accountId: string;
+  /** The entry's own business or personal override; null or absent follows the category. */
+  side?: "business" | "personal" | null;
 }
 
 type Range = Pick<Period, "from" | "to">;

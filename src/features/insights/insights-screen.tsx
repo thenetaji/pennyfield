@@ -35,7 +35,10 @@ import {
   useBudgets,
   useInsightLines,
   useInsights,
+  useSetting,
   useSettings,
+  useTagGroups,
+  useTags,
   useTodayKey,
   useFirstEntryDay,
   useTaxContext,
@@ -55,10 +58,19 @@ import { useMoneyContext } from "@/features/transactions/use-money-context";
 import { haptic, useTokens } from "@pennyfield/theme";
 import {
   BREAKDOWN_BYS,
+  addSavedView,
   monthlyTotals,
+  removeSavedView,
+  tagGroupBy,
+  tagGroupIdOf,
+  viewIsAvailable,
+  type BaseBreakdownBy,
   type BreakdownBy,
   type InsightsScope,
+  type PathStep,
+  type SavedView,
 } from "@/lib/insights";
+import { newId } from "@pennyfield/data";
 import {
   allTimeStart,
   archiveCutoff,
@@ -69,8 +81,8 @@ import { AnalyzerSection } from "./analyzer-section";
 import { BothHero } from "./both-hero";
 import { BreakdownList } from "./breakdown-list";
 import {
-  BREAKDOWN_LABELS,
   breakdownDonut,
+  breakdownLabel,
   breakdownSummary,
   breakdownTitle,
   selectedSlices,
@@ -83,6 +95,15 @@ import {
 } from "./cashflow-model";
 import { CategoryList, type CategoryListItem } from "./category-list";
 import { CompareCard } from "./compare-card";
+import { Crumbs, SplitChip, ViewsRow } from "./drill-bar";
+import {
+  backTo,
+  drillInto,
+  showsView,
+  splitOptions,
+  viewName,
+  type DrillState,
+} from "./drill-model";
 import { FlowCard } from "./flow-card";
 import { deltaLine, previousName, trendBadge } from "./labels";
 import { KindMenu } from "./kind-menu";
@@ -119,7 +140,7 @@ import {
   trendsRange,
 } from "./trends-model";
 
-const LIST_TITLES: Record<BreakdownBy, string> = {
+const LIST_TITLES: Record<BaseBreakdownBy, string> = {
   category: "Categories",
   group: "Groups",
   side: "Business",
@@ -192,6 +213,11 @@ export default function InsightsScreen() {
   const [scope, setScope] = React.useState<InsightsScope>(() =>
     parseScope(params),
   );
+  const [path, setPath] = React.useState<PathStep[]>([]);
+  const [splitBy, setSplitBy] = React.useState<BreakdownBy | null>(null);
+  const tagGroups = useTagGroups();
+  const tags = useTags();
+  const [savedViews, setSavedViews] = useSetting("insights_views");
   const [linkedChapter] = React.useState(() =>
     chapterOfParam(firstParam(params.section)),
   );
@@ -260,8 +286,29 @@ export default function InsightsScreen() {
   const spending = useInsights(period, "expense", today, scope);
   const income = useInsights(period, "income", today, scope);
   const insights = kind === "income" ? income : spending;
-  const breakdown = useBreakdown(period, kind, by, scope);
-  const byCategory = by === "category";
+  const breakdownOptions = React.useMemo(
+    () => ({ path, splitBy }),
+    [path, splitBy],
+  );
+  const breakdown = useBreakdown(period, kind, by, scope, breakdownOptions);
+  // The plain category list reads the whole period; inside a drill-down or a split the breakdown carries it.
+  const byCategory = by === "category" && path.length === 0 && splitBy === null;
+  const drill: DrillState = { by, path, splitBy };
+  const groupIds = React.useMemo(
+    () => new Set(tagGroups.map((g) => g.id)),
+    [tagGroups],
+  );
+  const tagIds = React.useMemo(() => new Set(tags.map((t) => t.id)), [tags]);
+  const shownViews = React.useMemo(
+    () => savedViews.filter((v) => viewIsAvailable(v, groupIds, tagIds)),
+    [savedViews, groupIds, tagIds],
+  );
+  const currentView =
+    shownViews.find((v) => showsView(v, drill, view.kind, scope)) ?? null;
+  const listTitle = (b: BreakdownBy) =>
+    tagGroupIdOf(b) === null
+      ? LIST_TITLES[b as BaseBreakdownBy]
+      : breakdownLabel(b, tagGroups);
   const { currency } = insights;
   const { scheme, category } = useTokens();
   const fmt = React.useMemo(
@@ -471,7 +518,50 @@ export default function InsightsScreen() {
     if (next === by) return;
     haptic("selection");
     setBy(next);
+    if (splitBy === next) setSplitBy(null);
     setSelection(null);
+  };
+  const applyDrill = (next: DrillState) => {
+    setBy(next.by);
+    setPath(next.path);
+    setSplitBy(next.splitBy);
+    setSelection(null);
+  };
+  const drillSlice = (slice: BreakdownSlice) => {
+    const next = drillInto(drill, slice);
+    if (next === null) return;
+    haptic("selection");
+    applyDrill(next);
+  };
+  const saveView = () => {
+    haptic("success");
+    setSavedViews(
+      addSavedView(savedViews, {
+        id: newId(),
+        name: viewName(drill, tagGroups),
+        by,
+        path,
+        splitBy,
+        kind: view.kind,
+        accountId: scope.accountId ?? null,
+        tagId: scope.tagId ?? null,
+      }),
+    );
+  };
+  const removeView = (id: string) => {
+    haptic("selection");
+    setSavedViews(removeSavedView(savedViews, id));
+  };
+  const applyView = (saved: SavedView) => {
+    haptic("selection");
+    applyDrill({ by: saved.by, path: saved.path, splitBy: saved.splitBy });
+    setView((current) => ({ ...current, kind: saved.kind }));
+    setScope((current) => ({
+      ...current,
+      accountId: saved.accountId,
+      tagId: saved.tagId,
+    }));
+    setShowAll(false);
   };
   const changeScope = (next: InsightsScope) => {
     setScope(next);
@@ -657,12 +747,19 @@ export default function InsightsScreen() {
               ) : null}
               <Stagger index={1}>
                 <SectionHeader
-                  title={breakdownTitle(by, kind)}
+                  title={breakdownTitle(by, kind, tagGroups)}
                   actionLabel={kind === "expense" ? "See as map" : undefined}
                   onAction={() => router.push("/explore/map")}
                 />
                 <Reveal>
 <Card className="mx-4 items-center px-0 pb-2 pt-3">
+                  <ViewsRow
+                    views={shownViews}
+                    currentId={currentView?.id ?? null}
+                    onApply={applyView}
+                    onSave={saveView}
+                    onRemove={removeView}
+                  />
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -670,14 +767,26 @@ export default function InsightsScreen() {
                     contentContainerClassName="gap-2 px-3 pb-4"
                     accessibilityLabel="Break down by"
                   >
-                    {BREAKDOWN_BYS.map((option) => (
+                    {[
+                      ...BREAKDOWN_BYS,
+                      ...tagGroups.map((g) => tagGroupBy(g.id)),
+                    ].map((option) => (
                       <Chip
                         key={option}
-                        label={BREAKDOWN_LABELS[option]}
+                        label={breakdownLabel(option, tagGroups)}
                         selected={option === by}
                         onPress={() => changeBy(option)}
                       />
                     ))}
+                    <SplitChip
+                      splitBy={splitBy}
+                      options={splitOptions(by, tagGroups)}
+                      groups={tagGroups}
+                      onChange={(next) => {
+                        haptic("selection");
+                        setSplitBy(next);
+                      }}
+                    />
                   </ScrollView>
                   <Donut
                     data={donut}
@@ -688,7 +797,7 @@ export default function InsightsScreen() {
                     accessibilityLabel={
                       byCategory
                         ? summaryLabel(insights, kind)
-                        : breakdownSummary(breakdown.slices, by, kind)
+                        : breakdownSummary(breakdown.slices, by, kind, tagGroups)
                     }
                     emptyLabel="Nothing yet"
                   />
@@ -699,20 +808,23 @@ export default function InsightsScreen() {
           </GestureDetector>
 
           <SectionHeader
-            title={LIST_TITLES[by]}
+            title={listTitle(by)}
             actionLabel={selectedKey !== null ? "Show all" : undefined}
             onAction={() => setSelection(null)}
           />
+          <Crumbs path={path} onBack={(index) => applyDrill(backTo(drill, index))} />
           <Reveal>
           <Card className="mx-4 p-0">
             {!byCategory && slices.length > 0 ? (
               <BreakdownList
-                key={by}
+                key={`${by}:${path.length}`}
                 slices={slices}
                 currency={currency}
                 locale={money.locale}
                 showDecimals={money.showDecimals}
                 onOpen={openSlice}
+                canDrill={(slice) => drillInto(drill, slice) !== null}
+                onDrill={drillSlice}
               />
             ) : rows.length === 0 || !byCategory ? (
               <Text

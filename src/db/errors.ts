@@ -17,6 +17,7 @@ export type ValidationCode =
   | "person_required"
   | "person_not_found"
   | "tag_not_found"
+  | "tag_group_not_found"
   | "duplicate_name"
   | "in_use"
   | "nothing_outstanding"
