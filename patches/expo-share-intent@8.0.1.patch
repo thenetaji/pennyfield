@@ -1,0 +1,154 @@
+diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/ios/ShareExtensionViewController.swift
+index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..24eab7f91c35b58f9d3d0d4a1cb1ebc0fade9af3 100644
+--- a/plugin/build/ios/ShareExtensionViewController.swift
++++ b/plugin/build/ios/ShareExtensionViewController.swift
+@@ -26,9 +26,42 @@ class ShareViewController: UIViewController {
+   let pkpassContentType: String = "com.apple.pkpass"
+   let pdfContentType: String = UTType.pdf.identifier
+   let vcardContentType: String = "public.vcard"
++  private let statusLabel = UILabel()
++  private let doneButton = UIButton(type: .system)
+ 
+   override func viewDidLoad() {
+     super.viewDidLoad()
++    if !hideView {
++      view.backgroundColor = .systemBackground
++      let title = UILabel()
++      title.text = "Pennyfield"
++      title.font = .preferredFont(forTextStyle: .title2)
++      title.textAlignment = .center
++      title.translatesAutoresizingMaskIntoConstraints = false
++      statusLabel.text = "Saving report…"
++      statusLabel.font = .preferredFont(forTextStyle: .body)
++      statusLabel.textAlignment = .center
++      statusLabel.numberOfLines = 0
++      statusLabel.translatesAutoresizingMaskIntoConstraints = false
++      doneButton.setTitle("Done", for: .normal)
++      doneButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
++      doneButton.addTarget(self, action: #selector(closeShareSheet), for: .touchUpInside)
++      doneButton.isHidden = true
++      doneButton.translatesAutoresizingMaskIntoConstraints = false
++      view.addSubview(title)
++      view.addSubview(statusLabel)
++      view.addSubview(doneButton)
++      NSLayoutConstraint.activate([
++        title.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
++        title.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
++        title.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 28),
++        statusLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
++        statusLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
++        statusLabel.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 20),
++        doneButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
++        doneButton.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 24),
++      ])
++    }
+     if hideView {
+       view.backgroundColor = .clear
+       view.isOpaque = false
+@@ -72,8 +105,7 @@ class ShareViewController: UIViewController {
+         } else if attachment.hasItemConformingToTypeIdentifier(textContentType) {
+           await handleText(content: content, attachment: attachment, index: index)
+         } else {
+-          NSLog("[ERROR] content type not handle !\(String(describing: content))")
+-          dismissWithError(message: "content type not handle \(String(describing: content)))")
++          await handleGenericFile(content: content, attachment: attachment, index: index)
+         }
+       }
+     }
+@@ -445,6 +477,43 @@ class ShareViewController: UIViewController {
+     }
+   }
+ 
++  private func handleGenericFile(content: NSExtensionItem, attachment: NSItemProvider, index: Int) async {
++    guard let typeIdentifier = attachment.registeredTypeIdentifiers.first else {
++      dismissWithError(message: "The shared file has no readable type")
++      return
++    }
++    let suggestedName = attachment.suggestedName ?? "report"
++    do {
++      let temporaryURL: URL = try await withCheckedThrowingContinuation { continuation in
++        attachment.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { sourceURL, error in
++          guard let sourceURL else {
++            continuation.resume(throwing: error ?? NSError(domain: "PennyfieldShare", code: 1))
++            return
++          }
++          let fileExtension = sourceURL.pathExtension.isEmpty
++            ? (UTType(typeIdentifier)?.preferredFilenameExtension ?? "dat")
++            : sourceURL.pathExtension
++          let fileName = (suggestedName as NSString).lastPathComponent
++          let completeName = (fileName as NSString).pathExtension.isEmpty
++            ? "\(fileName).\(fileExtension)" : fileName
++          let targetURL = FileManager.default.temporaryDirectory
++            .appendingPathComponent(UUID().uuidString)
++            .appendingPathComponent(completeName)
++          do {
++            try FileManager.default.createDirectory(at: targetURL.deletingLastPathComponent(), withIntermediateDirectories: true)
++            try FileManager.default.copyItem(at: sourceURL, to: targetURL)
++            continuation.resume(returning: targetURL)
++          } catch {
++            continuation.resume(throwing: error)
++          }
++        }
++      }
++      await handleFileURL(content: content, url: temporaryURL, index: index)
++    } catch {
++      dismissWithError(message: "Could not read the shared report: \(error.localizedDescription)")
++    }
++  }
++
+   private func handleFileURL(content: NSExtensionItem, url: URL, index: Int) async {
+     // Always copy
+     let fileName = self.getFileName(from: url, type: .file)
+@@ -457,13 +526,15 @@ class ShareViewController: UIViewController {
+         forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)!
+       .appendingPathComponent(newName)
+     let copied = Self.copyFile(at: url, to: newPath)
+-    if copied {
+-      self.sharedMedia.append(
+-        SharedMediaFile(
+-          path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
+-          fileSize: fileSize, width: nil, height: nil, duration: nil, mimeType: mimeType,
+-          type: .file))
++    if !copied {
++      dismissWithError(message: "Could not save the shared file")
++      return
+     }
++    self.sharedMedia.append(
++      SharedMediaFile(
++        path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
++        fileSize: fileSize, width: nil, height: nil, duration: nil, mimeType: mimeType,
++        type: .file))
+ 
+     if index == (content.attachments?.count)! - 1 {
+       let userDefaults = UserDefaults(suiteName: self.hostAppGroupIdentifier)
+@@ -490,24 +561,12 @@ class ShareViewController: UIViewController {
+   }
+ 
+   private func redirectToHostApp(type: RedirectType) {
+-    let nonce = UUID().uuidString
+-    let url = URL(string: "\(shareProtocol)://dataUrl=\(sharedKey)?nonce=\(nonce)#\(type)")!
+-    var responder = self as UIResponder?
+-
+-    while responder != nil {
+-      if let application = responder as? UIApplication {
+-        if application.canOpenURL(url) {
+-          application.open(url)
+-        } else {
+-          NSLog("redirectToHostApp canOpenURL KO: \(shareProtocol)")
+-          self.dismissWithError(
+-            message: "Application not found, invalid url scheme \(shareProtocol)")
+-          return
+-        }
+-      }
+-      responder = responder!.next
+-    }
+-    extensionContext!.completeRequest(returningItems: [], completionHandler: nil)
++    statusLabel.text = "Report saved. Open Pennyfield to review and import it."
++    doneButton.isHidden = false
++  }
++
++  @objc private func closeShareSheet() {
++    extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+   }
+ 
+   enum RedirectType {

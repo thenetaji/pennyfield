@@ -2,6 +2,11 @@
 
 All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.10.1] - 2026-12-19
+
+### Fixed
+- Sharing an Excel or CSV bond report to Pennyfield now shows a "Report saved" sheet instead of a blank blurred screen, and the report opens in the review screen the next time Pennyfield is opened or brought to the front.
+
 ## 0.9.0 update - 2026-12-15
 
 ### Changed

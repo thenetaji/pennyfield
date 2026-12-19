@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "expo-router";
 import { File } from "expo-file-system";
+import { AppState, Platform } from "react-native";
 import { useShareIntentContext } from "expo-share-intent";
+import ExpoShareIntentModule from "expo-share-intent/build/ExpoShareIntentModule";
 import { reportSheets } from "./pick-xlsx";
 import { useBondImportStore } from "./bond-import-store";
 
@@ -11,6 +13,23 @@ export function ShareInbox() {
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
   const set = useBondImportStore((s) => s.set);
   const processing = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    // Share extensions cannot reliably foreground their containing app. Read the
+    // file saved in the shared app group when Pennyfield opens or becomes active.
+    const readPendingShare = () => {
+      void ExpoShareIntentModule?.getShareIntent("cadence://dataUrl=cadenceShareKey#file");
+    };
+    const timer = setTimeout(readPendingShare, 0);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") readPendingShare();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasShareIntent || processing.current) return;

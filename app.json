@@ -141,6 +141,7 @@
           "iosActivationRules": {
             "NSExtensionActivationSupportsFileWithMaxCount": 10
           },
+          "iosHideView": false,
           "androidIntentFilters": [
             "*/*"
           ],

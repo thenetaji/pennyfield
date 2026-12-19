@@ -1,5 +1,7 @@
-patchedDependencies:
-  expo-sqlite: patches/expo-sqlite.patch
 onlyBuiltDependencies:
   - '@shopify/react-native-skia'
   - better-sqlite3
+
+patchedDependencies:
+  expo-sqlite: patches/expo-sqlite.patch
+  expo-share-intent@8.0.1: patches/expo-share-intent@8.0.1.patch
