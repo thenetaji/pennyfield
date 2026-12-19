@@ -11,6 +11,14 @@
       "iconURL": "https://raw.githubusercontent.com/thenetaji/studio/main/assets/images/icon.png",
       "versions": [
         {
+          "version": "0.10.5",
+          "buildVersion": "1005",
+          "date": "2026-12-19",
+          "downloadURL": "https://github.com/thenetaji/pennyfield/releases/download/v0.10.5/Pennyfield-0.10.5.ipa",
+          "size": 24335331,
+          "minOSVersion": "16.4"
+        },
+        {
           "version": "0.10.4",
           "buildVersion": "1004",
           "date": "2026-12-19",
