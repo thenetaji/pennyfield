@@ -104,22 +104,24 @@ export function useStableImport(): (sheets: string[][][][]) => StableImportResul
       if (currency !== "INR") throw new Error("Bond reports are in INR. Set Investments to INR before importing.");
       const rows = listAllInvestments(db);
       const { ready, skipped } = prepareBondImport(parseBondReports(sheets), rows, currency);
-      const result: StableImportResult = { create: 0, update: 0, skipped, copies: [], noMaturity: 0 };
-      db.transaction(() => {
-        for (const { match, input, schedule, received } of ready) {
-          actions.investments.saveImportedBond(match?.id, input, schedule, received);
-          if (!input.maturityDate) result.noMaturity += 1;
-          if (match) result.update += 1;
-          else result.create += 1;
-        }
-      });
+      if (ready.length)
+        actions.investments.saveImportedBonds(ready.map(({ match, input, schedule, received }) => ({
+          id: match?.id, input, schedule, received,
+        })));
+      const updated = ready.filter(({ match }) => match).length;
       const claimed = new Set(ready.map((item) => item.match?.id));
       const words = new Set(ready.map(({ input }) => `${input.type}:${firstWord(input.name)}`));
-      result.copies = rows
+      const copies = rows
         .filter((r) => !r.reference && !claimed.has(r.id) && r.closedOn === null)
         .filter((r) => words.has(`${r.type}:${firstWord(r.name)}`))
         .map((r) => ({ id: r.id, name: r.name, amount: r.amount }));
-      return result;
+      return {
+        create: ready.length - updated,
+        update: updated,
+        skipped,
+        copies,
+        noMaturity: ready.filter(({ input }) => !input.maturityDate).length,
+      };
     },
     [db, actions],
   );

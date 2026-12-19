@@ -11,9 +11,11 @@ import {
   deleteInvestment,
   deletePayout,
   getInvestmentDetail,
+  listAllInvestments,
   listInvestments,
   listSchedule,
   postDueInterest,
+  saveImportedBonds,
   setSchedule,
   updateInvestment,
   updatePayout,
@@ -44,6 +46,30 @@ const holdingBalance = (db: ReturnType<typeof createTestDb>) =>
 
 const entries = (db: ReturnType<typeof createTestDb>) =>
   db.select().from(transactions).all();
+
+it("imports a batch of bond updates and rolls back if any bond cannot be saved", () => {
+  const { db } = setup();
+  const input = { ...FD, type: "bond", name: "Example bond" } as const;
+  const original = createInvestment(db, input);
+  const update = {
+    id: original.id,
+    input: { ...input, name: "Updated bond" },
+    schedule: [{ kind: "interest", dateKey: "2026-07-10", amount: 1_000 }],
+    received: [{ kind: "interest", dateKey: "2026-07-10", gross: 1_000, tds: 100 }],
+  } satisfies Parameters<typeof saveImportedBonds>[1][number];
+  const newBond = { input: { ...input, name: "Second bond" }, schedule: [], received: [] };
+  expect(() => saveImportedBonds(db, [update, { ...newBond, input: { ...newBond.input, amount: 0 } }])).toThrow();
+  expect(listAllInvestments(db).map((bond) => bond.name)).toEqual(["Example bond"]);
+  expect(listSchedule(db, original.id)).toHaveLength(0);
+
+  saveImportedBonds(db, [update, newBond]);
+  saveImportedBonds(db, [update]);
+  expect(listAllInvestments(db).map((bond) => bond.name).sort()).toEqual(["Second bond", "Updated bond"]);
+  expect(listSchedule(db, original.id)).toHaveLength(1);
+  expect(getInvestmentDetail(db, original.id, "2026-07-11")?.payouts).toMatchObject([
+    { gross: 1_000, tds: 100, accountId: null },
+  ]);
+});
 
 describe("investments ledger", () => {
   it("moves the money from the bank into the Investments account", () => {

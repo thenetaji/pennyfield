@@ -725,30 +725,33 @@ export function setSchedule(
   });
 }
 
-/** Reimporting a report keeps manual entries and fills in previously unrecorded payments. */
-export function saveImportedBond(
-  db: Db,
-  id: string | undefined,
-  input: InvestmentInput,
-  schedule: readonly ScheduleInput[],
-  received: readonly PayoutInput[],
-): void {
+export interface ImportedBond {
+  id?: string;
+  input: InvestmentInput;
+  schedule: readonly ScheduleInput[];
+  received: readonly PayoutInput[];
+}
+
+/** Save the whole batch together, preserving manual entries and recording missing payments. */
+export function saveImportedBonds(db: Db, bonds: readonly ImportedBond[]): void {
   db.transaction((tx) => {
     const now = Date.now();
-    const row = id ? updateInvestment(tx, id, input, now, false) : createInvestment(tx, input, now);
-    if (schedule.length) {
-      const key = (flow: ScheduleInput) => `${flow.dateKey}:${flow.kind}`;
-      const merged = new Map<string, ScheduleInput>(listSchedule(tx, row.id).map((flow) => [key(flow), flow]));
-      for (const flow of schedule) merged.set(key(flow), flow);
-      setSchedule(tx, row.id, [...merged.values()], false);
-    }
-    const existing = payoutsOf(tx, row.id);
-    for (const input of received) {
-      const match = existing.find((p) => p.dateKey === input.dateKey &&
-        p.gross === input.gross && (p.kind === "interest") === (input.kind === "interest"));
-      if (match || (closes(input.kind) && existing.some((p) => closes(p.kind)))) continue;
-      // Imported history is already reflected in bank statements. A report cannot identify the app account.
-      existing.push(savePayout(tx, row.id, input, now));
+    for (const { id, input, schedule, received } of bonds) {
+      const row = id ? updateInvestment(tx, id, input, now, false) : createInvestment(tx, input, now);
+      if (schedule.length) {
+        const key = (flow: ScheduleInput) => `${flow.dateKey}:${flow.kind}`;
+        const merged = new Map<string, ScheduleInput>(listSchedule(tx, row.id).map((flow) => [key(flow), flow]));
+        for (const flow of schedule) merged.set(key(flow), flow);
+        setSchedule(tx, row.id, [...merged.values()], false);
+      }
+      const existing = payoutsOf(tx, row.id);
+      for (const payout of received) {
+        const match = existing.find((p) => p.dateKey === payout.dateKey &&
+          p.gross === payout.gross && (p.kind === "interest") === (payout.kind === "interest"));
+        if (match || (closes(payout.kind) && existing.some((p) => closes(p.kind)))) continue;
+        // The report cannot identify which app account received the payment.
+        existing.push(savePayout(tx, row.id, payout, now));
+      }
     }
   });
 }
