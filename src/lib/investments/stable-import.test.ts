@@ -43,20 +43,19 @@ describe("parseStableReports", () => {
     expect(bond.payouts).toHaveLength(3);
   });
 
-  it("plans a monthly bond sold before maturity", () => {
+  it("keeps the issuer maturity date separate from a scheduled sale", () => {
     const plan = toInvestmentPlan(bond, { digits: 2 });
     if ("skipped" in plan) throw new Error("unexpected skip");
     expect(plan.input).toMatchObject({
       amount: 3002015,
       payout: "monthly",
-      maturityDate: "2027-05-06",
+      maturityDate: "2029-04-29",
       firstPayoutDate: "2026-12-26",
       redemptionAmount: 3002026,
       units: 3,
       faceValue: 1000000,
       cleanPrice: 1000973,
       accruedAtBuy: -904,
-      note: "Matures 2029-04-29",
     });
   });
 
@@ -146,12 +145,12 @@ describe("all Stable Bonds report types", () => {
     const bonds = parseStableReports([[reportRows]]);
     const sold = bonds.find((b) => b.isin === "INE389Z07112")!;
     expect(sold).toMatchObject({ sellDate: "2026-12-10" });
-    expect(sold.payouts).toEqual([
-      { dateKey: "2026-12-10", kind: "principal", gross: 20039.44, tds: 0, net: 20039.44 },
+    expect(sold.payouts).toMatchObject([
+      { dateKey: "2026-12-10", kind: "principal", gross: 20039.44, tds: 0, net: 20039.44, reportedPaid: true, sale: true },
     ]);
     const ugro = bonds.find((b) => b.isin === "INE583D07653")!;
-    expect(ugro.payouts).toEqual([
-      { dateKey: "2026-12-18", kind: "interest", gross: 390.41, tds: 39.04, net: 351.37 },
+    expect(ugro.payouts).toMatchObject([
+      { dateKey: "2026-12-18", kind: "interest", gross: 390.41, tds: 39.04, net: 351.37, reportedPaid: true },
     ]);
   });
 
@@ -168,8 +167,8 @@ describe("all Stable Bonds report types", () => {
     const bonds = parseStableReports([[interest]]);
     expect(bonds).toHaveLength(1);
     expect(bonds[0]).toMatchObject({ isin: "INE583D07653", name: "UGRO Capital Limited" });
-    expect(bonds[0]!.payouts).toEqual([
-      { dateKey: "2026-12-18", kind: "interest", gross: 390.41, tds: 39.04, net: 351.37 },
+    expect(bonds[0]!.payouts).toMatchObject([
+      { dateKey: "2026-12-18", kind: "interest", gross: 390.41, tds: 39.04, net: 351.37, reportedPaid: true },
     ]);
   });
 
@@ -228,8 +227,8 @@ describe("all Stable Bonds report types", () => {
       ytm: 9.25,
       name: "UGRO Capital Limited",
     });
-    expect(ugro.payouts).toEqual([
-      { dateKey: "2026-12-18", kind: "interest", gross: 390.41, tds: 0, net: 390.41 },
+    expect(ugro.payouts).toMatchObject([
+      { dateKey: "2026-12-18", kind: "interest", gross: 390.41, tds: 0, net: 390.41, reportedPaid: true },
     ]);
     const sold = bonds.find((b) => b.isin === "INE389Z07112")!;
     expect(sold).toMatchObject({
@@ -316,9 +315,9 @@ describe("Wint master report", () => {
       maturityDate: "2029-09-24",
       sellDate: "2026-12-17",
     });
-    expect(bond?.payouts).toEqual([
-      { dateKey: "2026-12-17", kind: "principal", gross: 1000.82, tds: 0, net: 1000.82 },
-      { dateKey: "2026-12-30", kind: "interest", gross: 82.19, tds: 8.22, net: 73.97 },
+    expect(bond?.payouts).toMatchObject([
+      { dateKey: "2026-12-17", kind: "principal", gross: 1000.82, tds: 0, net: 1000.82, reportedPaid: true, sale: true },
+      { dateKey: "2026-12-30", kind: "interest", gross: 82.19, tds: 8.22, net: 73.97, reportedPaid: false },
     ]);
   });
 });
