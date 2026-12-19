@@ -63,10 +63,42 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
          }
        }
      }
-@@ -445,6 +477,43 @@
-     }
+@@ -430,18 +462,65 @@
    }
  
+   private func handleFiles(content: NSExtensionItem, attachment: NSItemProvider, index: Int) async {
+-    Task.detached {
+-      if let url = try? await attachment.loadItem(forTypeIdentifier: self.fileURLType) as? URL {
+-        Task { @MainActor in
+-
+-          await self.handleFileURL(content: content, url: url, index: index)
+-
++    do {
++      if let url = try await attachment.loadItem(forTypeIdentifier: self.fileURLType) as? URL {
++        await handleFileURL(content: content, url: url, index: index)
++      } else if let data = try await attachment.loadItem(forTypeIdentifier: self.fileURLType) as? Data {
++        let suggested = (attachment.suggestedName ?? "report.xlsx") as NSString
++        let name = suggested.lastPathComponent
++        guard !name.isEmpty else {
++          dismissWithError(message: "The shared file has no name")
++          return
+         }
++        let url = FileManager.default.temporaryDirectory
++          .appendingPathComponent(UUID().uuidString + "-" + name)
++        try data.write(to: url)
++        await handleFileURL(content: content, url: url, index: index)
+       } else {
+         NSLog("[ERROR] Cannot load file content !\(String(describing: content))")
+-        await self.dismissWithError(
++        dismissWithError(
+           message: "Cannot load file content \(String(describing: content))")
+       }
++    } catch {
++      NSLog("[ERROR] handleFiles exception: \(error.localizedDescription)")
++      dismissWithError(message: "Could not read the shared file: \(error.localizedDescription)")
++    }
++  }
++
 +  private func handleGenericFile(content: NSExtensionItem, attachment: NSItemProvider, index: Int) async {
 +    guard let typeIdentifier = attachment.registeredTypeIdentifiers.first else {
 +      dismissWithError(message: "The shared file has no readable type")
@@ -101,13 +133,10 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
 +      await handleFileURL(content: content, url: temporaryURL, index: index)
 +    } catch {
 +      dismissWithError(message: "Could not read the shared report: \(error.localizedDescription)")
-+    }
-+  }
-+
-   private func handleFileURL(content: NSExtensionItem, url: URL, index: Int) async {
-     // Always copy
-     let fileName = self.getFileName(from: url, type: .file)
-@@ -452,18 +521,23 @@
+     }
+   }
+ 
+@@ -452,18 +531,23 @@
      let fileSize = self.getFileSize(from: url)
      let mimeType = url.mimeType(ext: fileExtension)
      let newName = "\(UUID().uuidString).\(fileExtension)"
@@ -143,7 +172,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
  
      if index == (content.attachments?.count)! - 1 {
        let userDefaults = UserDefaults(suiteName: self.hostAppGroupIdentifier)
-@@ -490,24 +564,12 @@
+@@ -490,24 +574,12 @@
    }
  
    private func redirectToHostApp(type: RedirectType) {
@@ -174,7 +203,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
    }
  
    enum RedirectType {
-@@ -794,3 +856,35 @@
+@@ -794,3 +866,35 @@
      return Int(index) < count ? self[Int(index)] : nil
    }
  }

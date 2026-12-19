@@ -67,14 +67,24 @@ const MONTHS = [
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+function dayKey(year: number, month: number, day: number): DateKey | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) return null;
+  return `${year}-${pad(month)}-${pad(day)}` as DateKey;
+}
+
 export function parseStableDate(cell: string | undefined): DateKey | null {
-  const text = (cell ?? "").trim();
-  const named = /^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(text);
-  if (named) {
-    const month = MONTHS.indexOf(named[1].toLowerCase());
-    if (month < 0) return null;
-    return `${named[3]}-${pad(month + 1)}-${pad(Number(named[2]))}` as DateKey;
-  }
+  const raw = (cell ?? "").trim();
+  if (!raw) return null;
+  const iso = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+  if (iso) return iso[1] as DateKey;
+  // Some exports append a time ("Nov 25, 2026, 12:00:00 AM").
+  const text = raw.replace(/,?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?$/i, "").trim();
   if (/^\d+(\.\d+)?$/.test(text)) {
     const serial = Math.floor(Number(text));
     if (serial < 20000 || serial > 80000) return null;
@@ -82,10 +92,23 @@ export function parseStableDate(cell: string | undefined): DateKey | null {
       .toISOString()
       .slice(0, 10) as DateKey;
   }
-  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
-  if (dmy) return `${dmy[3]}-${pad(Number(dmy[2]))}-${pad(Number(dmy[1]))}` as DateKey;
-  const iso = /^(\d{4}-\d{2}-\d{2})/.exec(text);
-  return iso ? (iso[1] as DateKey) : null;
+  const monthFirst = /^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/.exec(text);
+  if (monthFirst) {
+    const month = MONTHS.indexOf(monthFirst[1].slice(0, 3).toLowerCase());
+    if (month < 0) return null;
+    return dayKey(Number(monthFirst[3]), month + 1, Number(monthFirst[2]));
+  }
+  const dayFirst = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{4})$/.exec(text);
+  if (dayFirst) {
+    const month = MONTHS.indexOf(dayFirst[2].slice(0, 3).toLowerCase());
+    if (month < 0) return null;
+    return dayKey(Number(dayFirst[3]), month + 1, Number(dayFirst[1]));
+  }
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
+  if (dmy) return dayKey(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
+  const ymd = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(text);
+  if (ymd) return dayKey(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
+  return null;
 }
 
 function num(cell: string | undefined): number | undefined {
@@ -95,39 +118,50 @@ function num(cell: string | undefined): number | undefined {
 
 const lower = (s: string | undefined) => (s ?? "").trim().toLowerCase();
 
+const headerKey = (h: string | undefined) =>
+  lower(h).replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+
 function columns(header: string[]): Map<string, number> {
   const map = new Map<string, number>();
   header.forEach((h, i) => {
     const key = lower(h);
     if (key && !map.has(key)) map.set(key, i);
+    const base = headerKey(h);
+    if (base && !map.has(base)) map.set(base, i);
   });
   return map;
 }
 
 function cellAt(row: string[], cols: Map<string, number>, name: string) {
-  const i = cols.get(name);
+  const i = cols.get(name) ?? cols.get(headerKey(name));
   return i === undefined ? undefined : row[i];
 }
 
 type Kind = "investment" | "holdings" | "cashflow";
 
 function reportKind(rows: string[][]): Kind | null {
-  const title = lower(rows[1]?.[0]);
-  if (title === "consolidated investment report") return "investment";
-  if (title === "holdings report") return "holdings";
-  if (title === "upcoming cashflow") return "cashflow";
-  const headers = rows.slice(0, 3).map((r) => r.map(lower));
+  const head = rows.slice(0, 40);
+  for (const row of head) {
+    for (const cell of row) {
+      const title = headerKey(cell);
+      if (title === "consolidated investment report") return "investment";
+      if (title === "holdings report") return "holdings";
+      if (title === "upcoming cashflow") return "cashflow";
+    }
+  }
+  const headers = head.map((r) => r.map(headerKey));
   if (headers.some((r) => r.includes("date") && r.includes("isin") && r.includes("transaction type"))) return "investment";
   if (headers.some((r) => r.includes("isin") && r.includes("security name"))) return "holdings";
   if (headers.some((r) => r.includes("date") && r.includes("payout type") && r.includes("isin"))) return "cashflow";
   return null;
 }
 
-/** Rows after the first header row starting with `first` and containing `also`. */
+/** Rows after the first header row containing both `first` and `also`. */
 function table(rows: string[][], first: string, also: string) {
-  const at = rows.findIndex(
-    (r) => lower(r[0]) === first && r.some((c) => lower(c) === also),
-  );
+  const at = rows.findIndex((r) => {
+    const cells = r.map(headerKey);
+    return cells.includes(first) && cells.includes(also);
+  });
   if (at < 0) return null;
   return { cols: columns(rows[at]), body: rows.slice(at + 1) };
 }
@@ -140,7 +174,16 @@ export function parseBondReports(sheets: string[][][][]): StableBond[] {
 }
 
 const isWint = (book: string[][][]) =>
-  book.some((rows) => rows.slice(0, 2).some((r) => r.some((c) => lower(c).includes("wint wealth"))));
+  book.some((rows) =>
+    rows.slice(0, 40).some(
+      (r) =>
+        r.some((c) => headerKey(c).includes("wint wealth")) ||
+        (r.some((c) => headerKey(c) === "date of investment") &&
+          r.some((c) => headerKey(c) === "bond name")) ||
+        (r.some((c) => headerKey(c) === "transactiontype") &&
+          r.some((c) => headerKey(c) === "name of bond")),
+    ),
+  );
 
 /** Wint's master report: one workbook with investment, cashflow and holding sheets. */
 export function parseWintReport(books: string[][][][]): StableBond[] {
@@ -259,7 +302,7 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
           const isin = (cellAt(row, t.cols, "isin") ?? "").trim();
           const date = parseStableDate(cellAt(row, t.cols, "date"));
           if (!isin || !date) continue;
-          if (lower(cellAt(row, t.cols, "transaction type")) !== "buy") continue;
+          if (!lower(cellAt(row, t.cols, "transaction type")).startsWith("buy")) continue;
           const bond = bondFor(isin, (cellAt(row, t.cols, "bond name") ?? "").trim() || isin);
           const title = (cellAt(row, t.cols, "bond name") ?? "").trim();
           if (title) {
@@ -302,7 +345,7 @@ export function parseStableReports(sheets: string[][][][]): StableBond[] {
         const t = table(rows, "date", "payout type");
         if (!t) continue;
         for (const row of t.body) {
-          const date = parseStableDate(row[0]);
+          const date = parseStableDate(cellAt(row, t.cols, "date") ?? row[0]);
           if (!date) break;
           const isin = (cellAt(row, t.cols, "isin") ?? "").trim();
           if (!isin) continue;

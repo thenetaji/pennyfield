@@ -1,5 +1,5 @@
 import { parseCsv, stringifyCsv } from "@/lib/csv/csv";
-import { parseStableReports, toInvestmentPlan } from "./stable-import";
+import { parseStableDate, parseStableReports, toInvestmentPlan } from "./stable-import";
 
 const investment = [
   ["Stable Bonds"],
@@ -79,3 +79,41 @@ describe("parseStableReports", () => {
       isin: "INE14H407165", buyDate: "2026-11-25", invested: 30020.15,
     });
   });
+
+describe("report format variants", () => {
+  it("finds headers below report metadata and accepts day-first dates", () => {
+    const report = [
+      ["Stable Bonds"],
+      ["CONSOLIDATED INVESTMENT REPORT"],
+      ["Generated on", "19 Dec 2026"],
+      [],
+      ["Invested Amount (INR)", "Date", "ISIN", "Bond Name", "Transaction Type", "Quantity (Units)", "YTM (%)", "Price / Unit (INR)", "Accrued at Buy (INR)", "Face Value (INR)"],
+      ["30020.15", "25 Nov 2026", "INE14H407165", "Finnable Credit Private Limited", "Buy", "3.0", "10.75", "10009.73", "-9.04", "10000.0"],
+    ];
+    const flows = [
+      ["Stable Bonds"],
+      ["UPCOMING CASHFLOW"],
+      [],
+      ["Bond Name", "Date", "ISIN", "Units", "Principal (INR)", "Interest before TDS (INR)", "Interest after TDS (INR)", "TDS (INR)", "Amount in Bank (INR)", "Payout Type"],
+      ["Finnable Credit Private Limited", "26 Dec 2026", "INE14H407165", "3.0", "0.0", "271.23", "244.11", "27.12", "244.11", "Interest"],
+      ["Finnable Credit Private Limited", "06 May 2027", "INE14H407165", "3.0", "30020.26", "0.0", "0.0", "0.0", "30020.26", "Auto-sell"],
+    ];
+    const [bond] = parseStableReports([[report, flows]]);
+    expect(bond).toMatchObject({
+      isin: "INE14H407165",
+      buyDate: "2026-11-25",
+      invested: 30020.15,
+      units: 3,
+      faceValue: 10000,
+      sellDate: "2027-05-06",
+    });
+    expect(bond?.payouts).toHaveLength(2);
+  });
+
+  it("parses dates with a time suffix and several separator styles", () => {
+    expect(parseStableDate("Nov 25, 2026, 12:00:00 AM")).toBe("2026-11-25");
+    expect(parseStableDate("25-Nov-2026")).toBe("2026-11-25");
+    expect(parseStableDate("25/11/2026")).toBe("2026-11-25");
+    expect(parseStableDate("2026/11/25")).toBe("2026-11-25");
+  });
+});

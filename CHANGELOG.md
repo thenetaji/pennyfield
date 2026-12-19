@@ -2,6 +2,11 @@
 
 All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.10.5] - 2026-12-19
+
+### Fixed
+- **Bond report import:** Stable Bonds reports now parse even when title or metadata rows sit above the column header, dates use day-first or include a time, or column labels drop unit suffixes. Sharing several reports at once no longer drops files, and Wint Wealth files are recognised without "Wint" in the filename.
+
 ## [0.10.4] - 2026-12-19
 
 ### Fixed
