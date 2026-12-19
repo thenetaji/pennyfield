@@ -1,6 +1,5 @@
-import { useSetting, useSettings, useTodayKey } from "@/data/hooks";
+import { useSettings, useTodayKey } from "@/data/hooks";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
-import { workTimeLabel } from "@/lib/explore/work-time";
 import { monthPeriodsEnding } from "@/lib/insights";
 import { formatMoney } from "@pennyfield/money";
 import * as React from "react";
@@ -16,15 +15,6 @@ export function useMoneyText() {
         decimals: money.showDecimals ? undefined : 0,
       }),
     [money.displayCurrency, money.locale, money.showDecimals],
-  );
-}
-
-/** "3.5 hours" when hourly pay is set, otherwise null. */
-export function useWorkTime() {
-  const [hourlyPay] = useSetting("hourly_pay");
-  return React.useCallback(
-    (minor: number) => (hourlyPay ? workTimeLabel(minor, hourlyPay) : null),
-    [hourlyPay],
   );
 }
 

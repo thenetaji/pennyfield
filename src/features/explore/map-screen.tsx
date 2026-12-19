@@ -9,7 +9,7 @@ import { groupInto, moneyMapTiles, type MapItem, type MapTile } from "@/lib/expl
 import { haptic, useTokens, withAlpha, type CategoryColorKey } from "@pennyfield/theme";
 import { Card, Chip, IconTile, Pressable, Text } from "@pennyfield/ui";
 
-import { useMonths, useMoneyText, useWorkTime } from "./shared";
+import { useMonths, useMoneyText } from "./shared";
 
 const MONTHS = 12;
 
@@ -134,7 +134,6 @@ const inPeriod = (line: ExploreLine, from: string, to: string) =>
 export default function MapScreen() {
   const { colors } = useTokens();
   const money = useMoneyText();
-  const workTime = useWorkTime();
   const months = useMonths(MONTHS);
   const first = months[0];
   const last = months[months.length - 1];
@@ -188,7 +187,6 @@ export default function MapScreen() {
     [items, size],
   );
   const total = items.reduce((sum, i) => sum + i.amount, 0);
-  const hours = workTime(total);
 
   return (
     <ScrollView
@@ -203,11 +201,6 @@ export default function MapScreen() {
         <Text variant="hero" numeric>
           {money(total)}
         </Text>
-        {hours ? (
-          <Text variant="subhead" tone="secondary">
-            {`About ${hours} of work`}
-          </Text>
-        ) : null}
       </View>
       {open ? (
         <View className="flex-row">

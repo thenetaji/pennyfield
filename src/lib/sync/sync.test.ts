@@ -60,6 +60,13 @@ describe("ICloudProvider", () => {
 });
 
 describe("GoogleDriveProvider", () => {
+  it("does not offer direct sync before a sign-in flow is installed", () => {
+    expect(getSyncProvider("gdrive")?.status()).toEqual({
+      status: "unavailable",
+      reason: "not-configured",
+    });
+  });
+
   it("reports needs-standalone-build inside Expo Go and refuses to call the API", async () => {
     const { impl } = mockFetch(() => ({ json: {} }));
     const p = new GoogleDriveProvider({

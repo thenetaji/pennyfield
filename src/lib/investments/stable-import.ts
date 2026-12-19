@@ -116,6 +116,10 @@ function reportKind(rows: string[][]): Kind | null {
   if (title === "consolidated investment report") return "investment";
   if (title === "holdings report") return "holdings";
   if (title === "upcoming cashflow") return "cashflow";
+  const headers = rows.slice(0, 3).map((r) => r.map(lower));
+  if (headers.some((r) => r.includes("date") && r.includes("isin") && r.includes("transaction type"))) return "investment";
+  if (headers.some((r) => r.includes("isin") && r.includes("security name"))) return "holdings";
+  if (headers.some((r) => r.includes("date") && r.includes("payout type") && r.includes("isin"))) return "cashflow";
   return null;
 }
 

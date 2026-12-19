@@ -5,11 +5,11 @@ import { Platform, ScrollView, Share, View } from "react-native";
 import { Button, Card, Input, Text } from "@pennyfield/ui";
 import { useAccounts } from "@/data/hooks";
 
-const LINK = "cadence://transaction/new?sms=";
+const LINK = "cadence://sms/";
 const STEPS = [
   "In Shortcuts, create a Message automation for your bank’s sender.",
   'Use “debited” as the message filter and choose Run Immediately.',
-  "URL-encode the message text, append it to the link below, then use Open URLs.",
+  "Use URL Encode on the message once in Shortcuts. Append that result to the link below, then use Open URLs.",
   'Create another automation for “credited” messages.',
 ];
 

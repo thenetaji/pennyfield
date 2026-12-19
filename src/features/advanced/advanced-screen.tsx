@@ -1,5 +1,6 @@
 import { useRouter, type Href } from "expo-router";
 import { ScrollView, View } from "react-native";
+import { TopWash } from "@/components/app/surface";
 
 import { useAccounts, useSetting, useSettings, useTodayKey, useYearStart } from "@/data/hooks";
 import { yearName, yearOf } from "@/lib/reports";
@@ -66,6 +67,7 @@ export function AdvancedScreen() {
   ];
   return (
     <View className="flex-1 bg-bg">
+      <TopWash />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-7 pb-16 pt-2"
@@ -77,7 +79,7 @@ export function AdvancedScreen() {
                 key={item.label}
                 label={item.label}
                 subtitle={item.subtitle}
-                icon={{ name: item.icon, color: "blue" }}
+                icon={{ name: item.icon, color: "gray" }}
                 chevron
                 onPress={() => router.push(item.href)}
               />

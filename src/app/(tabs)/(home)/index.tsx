@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import * as React from "react";
 
 import { updateWidget } from "../../../../modules/finance-widget";
-import { useWorkTime } from "@/features/explore/shared";
 import { ScrollView, View } from "react-native";
 
 import { AddFab } from "@/components/app/add-fab";
@@ -132,10 +131,7 @@ export default function Home() {
         ? `${fmt(outlook.amount)} over budget${outlook.daysLeft > 1 ? ` with ${outlook.daysLeft} days to go` : ""}`
         : `On track for ${fmt(outlook.total)} by ${end.day} ${monthName(end.month)}`;
 
-  const workTime = useWorkTime()(spend.spent);
-  const outlookLine = [outlookText, workTime ? `About ${workTime} of work` : null]
-    .filter(Boolean)
-    .join("\n");
+  const outlookLine = outlookText ?? "";
   const widgetSpent = fmt(spend.spent);
   const widgetLabel = `Spent in ${monthName(end.month)}`;
   React.useEffect(() => {
@@ -269,19 +265,6 @@ export default function Home() {
                 showDecimals={money.showDecimals}
               />
             </View>
-            {spend.business ? (
-              <View className="mt-4">
-                <BusinessCard
-                  earned={spend.business.earned}
-                  spent={spend.business.spent}
-                  personalSpent={spend.spent}
-                  monthSpent={spend.business.monthSpent}
-                  currency={spend.currency}
-                  locale={locale}
-                  showDecimals={money.showDecimals}
-                />
-              </View>
-            ) : null}
             <MaturingCard
               locale={locale}
               showDecimals={money.showDecimals}
@@ -304,11 +287,32 @@ export default function Home() {
                     {...STAGGER}
                     className={opensChapter ? GAP_BETWEEN : GAP_WITHIN}
                   >
-                    
-                    <Reveal>{content}</Reveal>
+                    <Reveal>
+                      {content}
+                      {id === "accounts" && spend.business ? (
+                        <View className="mt-4">
+                          <BusinessCard
+                            earned={spend.business.earned}
+                            spent={spend.business.spent}
+                            personalSpent={spend.spent}
+                            monthSpent={spend.business.monthSpent}
+                            currency={spend.currency}
+                            locale={locale}
+                            showDecimals={money.showDecimals}
+                          />
+                        </View>
+                      ) : null}
+                    </Reveal>
                   </Stagger>
                 );
               })}
+            {spend.business && !layout.some((section) => section.id === "accounts" && section.visible) ? (
+              <View className="mt-4">
+                <BusinessCard earned={spend.business.earned} spent={spend.business.spent}
+                  personalSpent={spend.spent} monthSpent={spend.business.monthSpent}
+                  currency={spend.currency} locale={locale} showDecimals={money.showDecimals} />
+              </View>
+            ) : null}
           </>
         )}
         </ScrollRevealProvider>

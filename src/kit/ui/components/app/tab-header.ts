@@ -17,6 +17,7 @@ export function headerChrome(colors: {
     headerTransparent: false,
     headerBlurEffect: "none",
     headerShadowVisible: false,
+    headerBackButtonDisplayMode: "minimal",
     headerStyle: { backgroundColor: colors.bg },
     headerTintColor: colors.text,
     headerTitleStyle: { color: colors.text },

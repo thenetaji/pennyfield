@@ -134,6 +134,21 @@
             }
           }
         ]
+      ],
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsFileWithMaxCount": 10
+          },
+          "androidIntentFilters": [
+            "*/*"
+          ],
+          "androidMultiIntentFilters": [
+            "*/*"
+          ],
+          "iosAppGroupIdentifier": "group.com.thenetaji.cadence"
+        }
       ]
     ],
     "experiments": {

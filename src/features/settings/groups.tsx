@@ -27,8 +27,6 @@ export type SettingRow = {
   href?: Href;
   picker?: PickerId;
   toggle?: { value: boolean; onChange: (next: boolean) => void };
-  /** Replaced by a field on the page. */
-  custom?: "hourly_pay";
 };
 
 export type SettingGroup = {
@@ -156,7 +154,7 @@ export function useSettingGroups(): SettingGroup[] {
       id: "help",
       title: "Help",
       rows: [
-        { key: "more", icon: "ellipsis.circle.fill", label: "More settings", words: "decimals week haptics hourly reminders archive", href: "/settings/more" },
+        { key: "more", icon: "ellipsis.circle.fill", label: "More settings", words: "decimals week haptics reminders archive", href: "/settings/more" },
         { key: "guide", icon: "questionmark.circle.fill", label: "How it works", words: "help tips guide title category tag", href: "/guide" },
         { key: "about", icon: "info.circle", label: "About", value: appVersion(), href: "/settings/about" },
       ],
@@ -164,7 +162,7 @@ export function useSettingGroups(): SettingGroup[] {
     {
       id: "more",
       title: "More",
-      note: "Set the month start to your payday to match your pay cycle. Add hourly pay to see costs in hours of work.",
+      note: "Set the month start to your payday to match your pay cycle.",
       rows: [
         {
           key: "decimals",
@@ -188,13 +186,6 @@ export function useSettingGroups(): SettingGroup[] {
           label: "Week starts on",
           value: weekStart === 7 ? "Sunday" : "Monday",
           picker: "week",
-        },
-        {
-          key: "hourly",
-          icon: "clock",
-          label: "Hourly pay",
-          words: "work hours wage salary time cost",
-          custom: "hourly_pay",
         },
         {
           key: "haptics",

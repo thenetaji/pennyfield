@@ -8,6 +8,7 @@ import {
   setSurfaceLook,
   setHapticsEnabled,
   setPalette,
+  syncNativeColorScheme,
   useTokens,
 } from "@pennyfield/theme";
 import { headerChrome, swipeBack, Text, ToastHost } from "@pennyfield/ui";
@@ -17,6 +18,8 @@ import { openDatabaseAsync } from "expo-sqlite";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { Platform, View } from "react-native";
+import { ShareIntentProvider } from "expo-share-intent";
+import { ShareInbox } from "@/features/investments/share-inbox";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { usePostDueRecurring, useReminderSync, useSetting } from "@/data/hooks";
@@ -130,9 +133,14 @@ function Navigator() {
   useIconPrefsSync();
   const { colors } = useTokens();
   const [palette] = useSetting("palette");
+  const [theme] = useSetting("theme");
   const [haptics] = useSetting("haptics");
   const [onboardingDone] = useSetting("onboarding_done");
 
+  // The module-scope call can run before UIKit has any windows to override.
+  useEffect(() => {
+    syncNativeColorScheme(theme);
+  }, [theme]);
   useEffect(() => {
     setPalette(palette);
   }, [palette]);
@@ -165,6 +173,10 @@ function Navigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="transaction/new"
+          options={{ ...sheet("New transaction"), headerShown: false }}
+        />
+        <Stack.Screen
+          name="sms/[message]"
           options={{ ...sheet("New transaction"), headerShown: false }}
         />
         <Stack.Screen
@@ -265,6 +277,7 @@ function Navigator() {
         <Stack.Screen name="subscriptions" options={push("Subscriptions")} />
         <Stack.Screen name="recurring/index" options={push("Recurring")} />
         <Stack.Screen name="recurring/[id]" options={formSheet("Edit rule")} />
+        <Stack.Screen name="investments/import-preview" options={push("Review bond reports")} />
         <Stack.Screen name="accounts/index" options={push("Accounts")} />
         <Stack.Screen name="accounts/check" options={push("Check balances")} />
         <Stack.Screen name="accounts/new" options={formSheet("New account")} />
@@ -310,12 +323,14 @@ export default function RootLayout() {
   );
   if (!mounted) return null;
   return (
+    <ShareIntentProvider>
     <GestureHandlerRootView className="flex-1 bg-bg">
       <SafeAreaProvider>
         <StatusBar style="auto" />
         <Database>
           <DemoSeedGate>
             <AmountsPrivacy>
+              <ShareInbox />
               <Navigator />
             </AmountsPrivacy>
             <LockGate />
@@ -325,5 +340,6 @@ export default function RootLayout() {
         <ToastHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>
+    </ShareIntentProvider>
   );
 }

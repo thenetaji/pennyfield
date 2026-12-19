@@ -6,7 +6,7 @@ export * from "./google-drive";
 export * from "./icloud";
 export * from "./types";
 
-let driveOptions: GoogleDriveOptions = { getAccessToken: () => null };
+let driveOptions: GoogleDriveOptions = { getAccessToken: () => null, configured: false };
 
 /** Registers how Google access tokens are obtained (done once the standalone build has an OAuth flow). */
 export function configureGoogleDrive(options: GoogleDriveOptions): void {

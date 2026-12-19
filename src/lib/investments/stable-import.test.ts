@@ -1,3 +1,4 @@
+import { parseCsv, stringifyCsv } from "@/lib/csv/csv";
 import { parseStableReports, toInvestmentPlan } from "./stable-import";
 
 const investment = [
@@ -70,3 +71,11 @@ describe("parseStableReports", () => {
     expect(toInvestmentPlan(only, { digits: 2 })).toEqual({ skipped: "missing_amount" });
   });
 });
+
+  it("recognizes a Stable investment report shared as CSV with its header in the first row", () => {
+    const csv = stringifyCsv([investment[2], investment[3]]);
+    const [bond] = parseStableReports([[parseCsv(csv)]]);
+    expect(bond).toMatchObject({
+      isin: "INE14H407165", buyDate: "2026-11-25", invested: 30020.15,
+    });
+  });

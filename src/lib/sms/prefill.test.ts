@@ -17,10 +17,16 @@ describe("bank message prefill", () => {
   it("prefers the default INR account when bank matching is ambiguous", () => {
     expect(bankSmsPrefill(sms, [account("one", "Bank 1234", "INR"), account("two", "Card 1234", "INR")], "two").accountId).toBe("two");
   });
-  it("does not choose an arbitrary account when more than one matches", () => {
+  it("uses an INR account when matching is ambiguous so the amount can be reviewed", () => {
     const result = bankSmsPrefill(sms, [account("one", "Bank 1234", "INR"), account("two", "Card 1234", "INR")]);
-    expect(result.accountId).toBeUndefined();
-    expect(result.amount).toBeUndefined();
+    expect(result.accountId).toBe("one");
+    expect(result.amount).toBe("45000");
+  });
+  it("recovers a second encoded layer without altering the bank message", () => {
+    const message = "INR 1,299.50 spent at A&B + Co. on 05-Jan-24.\nRef %123";
+    expect(bankSmsPrefill(encodeURIComponent(message), [account("one", "Bank", "INR")])).toMatchObject({
+      amount: "129950", kind: "expense", memo: message,
+    });
   });
   it("preserves unreadable text as a note without an amount", () => {
     expect(bankSmsPrefill("Unknown message", [])).toEqual({ memo: "Unknown message" });

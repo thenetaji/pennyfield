@@ -3,7 +3,7 @@ export type SyncProviderId = "icloud" | "gdrive";
 export type UnavailableReason =
   /** iCloud Documents needs the iCloud entitlement, which needs a paid Apple developer account. */
   | "needs-paid-developer-account"
-  /** Google OAuth redirects need our own bundle id and URL scheme, so Expo Go cannot sign in. */
+  /** Google authentication needs a custom native build, so Expo Go cannot sign in. */
   | "needs-standalone-build"
   /** The provider can run but has no way to get a credential yet. */
   | "not-configured";

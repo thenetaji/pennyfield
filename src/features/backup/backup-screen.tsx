@@ -195,7 +195,7 @@ export function BackupScreen() {
 
       <Eyebrow>Automatic</Eyebrow>
       <ListGroup
-        footer={autoFolder ? undefined : "Pick a folder in iCloud Drive or Files. One backup a day, plus a copy for each of the last 8 weeks."}
+        footer={autoFolder ? undefined : "Pick a folder in Files, including Google Drive if its app is installed. Backups run daily while Pennyfield is open."}
       >
         <ListRow
           label="Daily backup"
@@ -207,6 +207,9 @@ export function BackupScreen() {
         />
         {autoFolder ? (
           <ListRow label="Folder" value={autoFolderName ?? "Folder"} chevron onPress={() => void pickFolder()} />
+        ) : null}
+        {!autoFolder ? (
+          <ListRow label="Choose Google Drive folder" chevron onPress={() => void pickFolder()} />
         ) : null}
         {syncChoices.map(({ id, label }) => (
           <ListRow
@@ -223,6 +226,10 @@ export function BackupScreen() {
           />
         ) : null}
       </ListGroup>
+
+      <Text variant="footnote" tone="secondary" className="px-8 pt-2">
+        Direct Google Drive sync requires Google sign-in, which is not configured in this build. You can still choose a Google Drive folder for automatic backups.
+      </Text>
 
       <Eyebrow>Your data</Eyebrow>
       <ListGroup>

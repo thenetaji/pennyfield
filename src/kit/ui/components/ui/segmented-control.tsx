@@ -25,10 +25,10 @@ function SegmentedControl({
   disabledIndexes,
   tintColor,
 }: SegmentedControlProps) {
-  const { colors, isDark } = useTokens();
+  const { colors } = useTokens();
   const reduced = useReducedMotion();
-  // Neutral like iOS unless a caller tints it (the add form colours by kind).
-  const fill = useTweenedColor(tintColor ?? (isDark ? "#636366" : "#FFFFFF"));
+  // Follow the app accent unless a caller tints it (the add form colours by kind).
+  const fill = useTweenedColor(tintColor ?? colors.accent);
   const [width, setWidth] = React.useState(0);
   const slot = values.length > 0 ? width / values.length : 0;
   const x = useSharedValue(selectedIndex * slot);
@@ -82,7 +82,15 @@ function SegmentedControl({
               variant="subhead"
               tone={off ? "tertiary" : "default"}
               className={selected ? "font-semibold" : "font-medium"}
-              style={selected ? { color: readableOn(fill, "#141210", "#FFFFFF") } : undefined}
+              style={
+                selected
+                  ? {
+                      color: tintColor
+                        ? readableOn(fill, "#141210", "#FFFFFF")
+                        : colors.onAccent,
+                    }
+                  : undefined
+              }
               numberOfLines={1}
             >
               {label}

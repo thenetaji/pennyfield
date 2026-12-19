@@ -4,12 +4,15 @@ import { useAccounts, useSetting } from "@/data/hooks";
 import { TransactionForm, type FormParams } from "@/features/transaction-form/form";
 import { bankSmsPrefill } from "@/lib/sms/prefill";
 
-type NewParams = FormParams & { sms?: string };
+type NewParams = FormParams & { sms?: string | string[] };
 
 export default function NewTransaction() {
   const { sms, ...rest } = useLocalSearchParams<NewParams>();
   const accounts = useAccounts();
   const [defaultAccountId] = useSetting("default_account_id");
-  const params = sms ? { ...rest, ...bankSmsPrefill(sms, accounts, defaultAccountId) } : rest;
-  return <TransactionForm mode="new" params={params} />;
+  const message = Array.isArray(sms) ? sms[0] : sms;
+  const params = message ? { ...rest, ...bankSmsPrefill(message, accounts, defaultAccountId) } : rest;
+  // Expo Router can reuse this screen when another Shortcut opens the same URL.
+  // Remount its one-time draft initializer for each incoming message.
+  return <TransactionForm key={message ?? "new"} mode="new" params={params} />;
 }

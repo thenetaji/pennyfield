@@ -1,11 +1,10 @@
 import { useRouter } from "expo-router";
 import * as React from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { useAccounts, useSetting } from "@/data/hooks";
 import { fyStartMonth, yearSpan } from "@/lib/archive";
 import { monthName } from "@pennyfield/dates";
-import { minorDigits } from "@pennyfield/money";
 import { haptic, useTokens } from "@pennyfield/theme";
 import {
   OptionPicker,
@@ -189,37 +188,6 @@ function ToggleRow({ row, skin }: { row: SettingRow; skin: RowSkin }) {
   );
 }
 
-function HourlyPayRow({ skin }: { skin: RowSkin }) {
-  const [pay, setPay] = useSetting("hourly_pay");
-  const [currency] = useSetting("display_currency");
-  const scale = 10 ** minorDigits(currency);
-  const shown = pay ? String(pay / scale) : "";
-  const [text, setText] = React.useState(shown);
-  const save = () => {
-    const value = Number(text.replace(",", "."));
-    setPay(Number.isFinite(value) && value > 0 ? Math.round(value * scale) : null);
-  };
-  return (
-    <View className="min-h-[56px] flex-row items-center gap-3.5 px-4 py-2">
-      <IconTile name="clock" />
-      <Text variant="body" numberOfLines={1} className="flex-1" style={{ color: skin.text }}>
-        {`Hourly pay (${currency})`}
-      </Text>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        onEndEditing={save}
-        onBlur={save}
-        keyboardType="decimal-pad"
-        placeholder="Off"
-        placeholderTextColor={skin.tertiary}
-        accessibilityLabel="Hourly pay"
-        style={{ color: skin.text, fontSize: 17, width: 110, textAlign: "right" }}
-      />
-    </View>
-  );
-}
-
 /** One row of a group page, whichever kind it is. */
 export function GroupRow({
   row,
@@ -231,7 +199,6 @@ export function GroupRow({
   onPicker: (id: PickerId) => void;
 }) {
   const router = useRouter();
-  if (row.custom === "hourly_pay") return <HourlyPayRow skin={skin} />;
   if (row.toggle) return <ToggleRow row={row} skin={skin} />;
   return (
     <LinkRow

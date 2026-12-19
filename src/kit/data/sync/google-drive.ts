@@ -11,6 +11,8 @@ export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface GoogleDriveOptions {
+  /** Whether a native sign-in flow and OAuth credentials have been installed. */
+  configured?: boolean;
   /** Returns a current OAuth access token for `DRIVE_SCOPE`, or null when signed out. */
   getAccessToken: () => Promise<string | null> | string | null;
   /** Starts the OAuth flow; only possible in a standalone build. Optional. */
@@ -51,6 +53,8 @@ export class GoogleDriveProvider implements SyncProvider {
   status(): SyncStatus {
     if (this.expoGo)
       return { status: "unavailable", reason: "needs-standalone-build" };
+    if (this.options.configured === false)
+      return { status: "unavailable", reason: "not-configured" };
     return { status: "available" };
   }
 

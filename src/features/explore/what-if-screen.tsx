@@ -11,7 +11,7 @@ import { convertWithRates } from "@pennyfield/money";
 import { useTokens, withAlpha } from "@pennyfield/theme";
 import { Button, Card, Text } from "@pennyfield/ui";
 
-import { useMonths, useMoneyText, useWorkTime } from "./shared";
+import { useMonths, useMoneyText } from "./shared";
 import { Slider } from "./slider";
 
 const HEIGHT = 220;
@@ -75,7 +75,6 @@ function ForecastChart({ points, baseline }: { points: WhatIfPoint[]; baseline: 
 
 export default function WhatIfScreen() {
   const money = useMoneyText();
-  const workTime = useWorkTime();
   const accounts = useAccounts();
   const rates = useRateLookup();
   const today = useTodayKey();
@@ -110,7 +109,6 @@ export default function WhatIfScreen() {
   const was = baseline[baseline.length - 1];
   const gap = (end?.mid ?? 0) - (was?.mid ?? 0);
   const runsOut = monthMoneyRunsOut(points);
-  const hours = workTime(Math.abs(gap));
   const endMonth = monthShort(parseKey(addMonths(today, HORIZON)).month);
 
   if (finished.length === 0) {
@@ -140,7 +138,7 @@ export default function WhatIfScreen() {
             ? `Runs out in ${runsOut} ${runsOut === 1 ? "month" : "months"}`
             : gap === 0
               ? "Based on your recent months"
-              : `${money(Math.abs(gap))} ${gap > 0 ? "more" : "less"} than now${hours ? `, about ${hours} of work` : ""}`}
+              : `${money(Math.abs(gap))} ${gap > 0 ? "more" : "less"} than now`}
         </Text>
       </View>
       <Card className="px-3 py-4">
