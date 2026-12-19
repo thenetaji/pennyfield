@@ -11,6 +11,15 @@ const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionD
 
 const KIND_WORD = { expense: "Spent", income: "Income", lent: "Lent", borrowed: "Borrowed" } as const;
 
+const PAYOUT_WORD: Record<string, string> = {
+  monthly: "Monthly",
+  quarterly: "Quarterly",
+  half_yearly: "Semi-annually",
+  yearly: "Annually",
+  cumulative: "Cumulative",
+  at_maturity: "At maturity",
+};
+
 function describe(p: Proposal): { icon: string; title: string; lines: string[]; danger?: boolean } {
   switch (p.type) {
     case "add":
@@ -47,10 +56,10 @@ function describe(p: Proposal): { icon: string; title: string; lines: string[]; 
         icon: "chart.line.uptrend.xyaxis.circle",
         title: `${p.name} · ${rupees(p.amount)}`,
         lines: [
-          [p.investmentType.toUpperCase(), p.rate !== undefined ? `${p.rate}%` : "", p.payout.replace("_", " ")]
+          [p.investmentType.toUpperCase(), p.rate !== undefined ? `${p.rate}%` : "", PAYOUT_WORD[p.payout] ?? p.payout.replace("_", " ")]
             .filter(Boolean)
             .join(" · "),
-          `Bought ${p.buyDate}${p.maturityDate ? ` · back ${p.maturityDate}` : ""}${p.platform ? ` · ${p.platform}` : ""}`,
+          `Purchased ${p.buyDate}${p.maturityDate ? ` · Matures ${p.maturityDate}` : ""}${p.platform ? ` · ${p.platform}` : ""}`,
         ],
       };
   }

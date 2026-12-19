@@ -41,6 +41,7 @@ import { DatePicker } from "@/features/transaction-form/date-picker";
 import { pendingFlows, saleInterest, withholding } from "@/lib/investments/payouts";
 import { redemptionOf } from "@/lib/investments/returns";
 import { parseMinor } from "./format";
+import { InfoTip } from "./info-tip";
 
 const KINDS: readonly PayoutKind[] = [
   "interest",
@@ -48,13 +49,18 @@ const KINDS: readonly PayoutKind[] = [
   "maturity",
   "sale",
 ];
-const KIND_SEGMENTS = ["Interest", "Part back", "Maturity", "Sale"] as const;
+const KIND_LABELS: Record<PayoutKind, string> = {
+  interest: "Interest",
+  principal: "Principal",
+  maturity: "Maturity",
+  sale: "Sale",
+};
 const NONE = "none";
 
 const toText = (minor: number, digits: number) =>
   minor === 0 ? "" : String(minor / 10 ** digits);
 
-/** Money coming back from an investment: interest (with tax withheld), part of the principal, maturity or a sale. */
+/** A payment received from an investment: interest, principal, maturity or a sale. */
 export function PayoutForm({
   investmentId,
   payoutId,
@@ -169,7 +175,7 @@ export function PayoutForm({
   };
 
   const header = useSheetHeader({
-    title: payoutId ? "Edit payout" : startKind === "sale" ? "Sold early" : "Add payout",
+    title: payoutId ? "Edit payment" : startKind === "sale" ? "Record sale" : "Record payment",
     onCancel: close,
     onSave: save,
     saveDisabled: disabled,
@@ -188,6 +194,7 @@ export function PayoutForm({
       .map((a) => ({ value: a.id, label: a.name })),
     { value: NONE, label: "None" },
   ];
+  const kinds = inv.type === "fd" ? KINDS.filter((k) => k !== "sale") : KINDS;
   const showKeypad = keypadOpen && !textFocused;
   const focus = {
     onFocus: () => setTextFocused(true),
@@ -205,23 +212,28 @@ export function PayoutForm({
         }
       >
         {startKind || source ? null : <View className="px-4">
+          <View className="flex-row items-center gap-1.5 px-1 pb-2">
+            <Text variant="footnote" tone="secondary">Payment type</Text>
+            <InfoTip term="payoutTypes" size={13} />
+          </View>
           <SegmentedControl
-            values={KIND_SEGMENTS}
-            selectedIndex={KINDS.indexOf(kind)}
+            values={kinds.map((k) => KIND_LABELS[k])}
+            selectedIndex={Math.max(0, kinds.indexOf(kind))}
             onChange={(index) => {
-              const next = KINDS[index] ?? "interest";
+              const next = kinds[index] ?? "interest";
               setKind(next);
               const value = next === "maturity" ? maturity : 0;
               entry.reset(digits, value);
               setGross(value);
             }}
-            accessibilityLabel="Kind"
+            accessibilityLabel="Payment type"
           />
         </View>}
         <View className="h-[92px] justify-center">
           <Text variant="footnote" tone="secondary" className="text-center">
-            {kind === "sale" ? "Total received, including interest" :
-              kind === "interest" ? "Interest before tax" : "Principal returned"}
+            {kind === "sale" ? "Sale proceeds" :
+              kind === "interest" ? "Interest received (gross)" :
+                kind === "maturity" ? "Principal at maturity" : "Principal received"}
           </Text>
           <AmountReadout
             symbol={currencySymbol(currency)}
@@ -236,38 +248,33 @@ export function PayoutForm({
           />
         </View>
         {bondSale ? (
-          <ListGroup header="Sale breakdown" footer={
+          <ListGroup header="Sale details" footer={
             !Number.isFinite(interest) || (gross > 0 && interest >= gross)
-              ? "Interest must be less than the sale total."
-              : "Use the interest included in your settlement. Enter 0 if it was paid separately. The total is credited once."
+              ? "Interest must be less than total proceeds."
+              : undefined
           }>
-            <FormRow label="Included interest">
+            <FormRow label="Interest included" info={<InfoTip term="saleInterest" />}>
               <Input variant="inline" value={interestText ?? toText(estimate, digits)}
                 onChangeText={setInterestText} placeholder={`${currencySymbol(currency)}0`}
                 keyboardType="decimal-pad" accessibilityLabel="Interest included in sale"
                 className="h-6 min-h-0 flex-1 py-0 text-right" {...focus} />
             </FormRow>
-            {estimate > 0 ? <ListRow label={interestText === null ? "Estimated from schedule" : "Use estimate"}
+            {estimate > 0 ? <ListRow label={interestText === null ? "Estimate from schedule" : "Use estimate"}
               value={fmt(estimate)} onPress={() => setInterestText(null)} /> : null}
-            {gross > interest ? <ListRow label="Sale excluding interest" value={fmt(gross - interest)} /> : null}
+            {gross > interest ? <ListRow label="Principal" value={fmt(gross - interest)} /> : null}
             {gross > interest ? <ListRow label={gain < 0 ? "Capital loss" : "Capital gain"} value={fmt(Math.abs(gain))} /> : null}
           </ListGroup>
         ) : null}
         <ListGroup
           footer={
-            dateKey > today || dateKey < inv.buyDate ? "Choose a date between purchase and today." :
-            accountId === NONE ? "No account will be credited. Choose an account above to update its balance." :
-            kind === "interest"
-              ? "Enter the interest before tax. The amount after tax is added to the account."
-              : kind === "maturity"
-                ? "Enter only the principal. Check the last interest payment separately."
-                : kind === "sale"
-                  ? "Saving closes this holding and stops future payouts."
-                  : undefined
+            dateKey > today || dateKey < inv.buyDate ? "Date must be between purchase date and today." :
+            accountId === NONE ? "Select an account to credit the payment." :
+            kind === "sale" ? "Saving closes this holding." :
+            undefined
           }
         >
           {kind === "interest" ? (
-            <FormRow label={tax.rules === "india" ? "TDS" : "Tax withheld"}>
+            <FormRow label={tax.rules === "india" ? "TDS" : "Tax withheld"} info={<InfoTip term="tds" />}>
               <Input
                 variant="inline"
                 value={tdsText}
@@ -281,7 +288,7 @@ export function PayoutForm({
               />
             </FormRow>
           ) : null}
-          <FormRow label={kind === "sale" ? "Settlement date" : "Date"}>
+          <FormRow label={kind === "sale" ? "Settlement date" : "Payment date"} info={<InfoTip term="paymentDate" />}>
             <DatePicker
               value={keyToLocalMs(dateKey, 12)}
               minimumDate={keyToLocalMs(inv.buyDate, 12)}
@@ -291,7 +298,8 @@ export function PayoutForm({
             />
           </FormRow>
           <PickRow
-            label="Paid into"
+            label="Account"
+            info={<InfoTip term="paidInto" />}
             value={
               accountOptions.find((o) => o.value === accountId)?.label ?? "None"
             }
@@ -315,7 +323,7 @@ export function PayoutForm({
         {payoutId ? (
           <ListGroup>
             <ListRow
-              label={kind === "sale" ? "Delete sale and reopen holding" : "Delete payout"}
+              label={kind === "sale" ? "Delete sale and reopen holding" : "Delete payment"}
               destructive
               centered
               onPress={remove}

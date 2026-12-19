@@ -43,6 +43,7 @@ import {
   SCHEDULES,
   TYPES,
 } from "./format";
+import { InfoTip } from "./info-tip";
 
 const PERIODIC = ["monthly", "quarterly", "half_yearly", "yearly"];
 const minorText = (minor: number | null | undefined, digits: number) =>
@@ -65,6 +66,7 @@ function TextRow({
   focus,
   keyboardType,
   showSeparator,
+  info,
 }: {
   label: string;
   value: string;
@@ -73,9 +75,10 @@ function TextRow({
   focus: { onFocus: () => void; onBlur: () => void };
   keyboardType?: "default" | "decimal-pad";
   showSeparator?: boolean;
+  info?: React.ReactNode;
 }) {
   return (
-    <FormRow label={label} showSeparator={showSeparator}>
+    <FormRow label={label} info={info} showSeparator={showSeparator}>
       <Input
         variant="inline"
         value={value}
@@ -264,7 +267,7 @@ export function InvestmentForm({
     if (!investmentId) return;
     Alert.alert(
       "Delete investment",
-      "Its payouts and the entries it added to your accounts are deleted too.",
+      "Its payments and linked account entries will also be deleted.",
       [
         {
           text: "Delete",
@@ -281,7 +284,7 @@ export function InvestmentForm({
   };
 
   const header = useSheetHeader({
-    title: mode === "edit" ? "Edit investment" : bond ? "Add bond" : "New investment",
+    title: mode === "edit" ? "Edit investment" : bond ? "Add bond" : "Add investment",
     onCancel: close,
     onSave: save,
     saveDisabled: disabled,
@@ -319,7 +322,7 @@ export function InvestmentForm({
         }
       >
         <View className="h-[92px] justify-center">
-          <Text variant="footnote" tone="secondary" className="text-center">Total amount paid</Text>
+          <Text variant="footnote" tone="secondary" className="text-center">Amount invested</Text>
           <AmountReadout
             symbol={currencySymbol(currency)}
             value={entry.view.display}
@@ -332,100 +335,103 @@ export function InvestmentForm({
             accessibilityLabel={`Amount invested, ${formatMoneyForSpeech(amount, currency, { sign: "none" })}`}
           />
         </View>
-        <ListGroup header="Purchase" footer={fromId === NONE ? "No money will be deducted from an account." : undefined}>
+        <ListGroup header="Investment">
           <PickRow
             label="Type"
+            info={<InfoTip term="investmentType" />}
             value={TYPE_LABELS[type]}
             options={TYPES.map((t) => ({ value: t, label: TYPE_LABELS[t] }))}
             selected={type}
             onSelect={setType}
           />
-          <TextRow label={type === "fd" ? "Bank" : "Issuer"} value={issuer}
+          <TextRow label={type === "fd" ? "Bank" : "Issuer"} info={<InfoTip term="issuer" />} value={issuer}
             onChange={(value) => {
               if (name === issuer) setName(value);
               setIssuer(value);
             }}
             placeholder={name || "Name"} focus={focus} />
-          <PickRow label="Paid from" value={fromLabel} options={accountOptions}
+          <PickRow label="Paid from" info={<InfoTip term="paidFrom" />} value={fromLabel} options={accountOptions}
             selected={fromId} onSelect={setFromId} />
-          <FormRow label="Bought">
+          <FormRow label="Purchase date" info={<InfoTip term="purchaseDate" />}>
             <DatePicker value={noon(buyDate)} mode="date" display="compact"
               onChange={(ms) => setBuyDate(toDateKey(ms))} />
           </FormRow>
-          <FormRow label="Matures">
+          <FormRow label="Maturity date" info={<InfoTip term="maturityDate" />}>
             <DatePicker value={noon(maturityDate)} mode="date" display="compact"
               minimumDate={noon(buyDate)} onChange={(ms) => setMaturityDate(toDateKey(ms))} />
           </FormRow>
         </ListGroup>
-        <ListGroup header="Payouts" footer={
+        <ListGroup header="Payments" footer={
           !entered && periodic && firstPayout && (firstPayout <= buyDate || firstPayout > maturityDate)
-            ? "Choose a first payout after purchase and by maturity."
+            ? "First payment must be after purchase and by maturity."
             : withholding >= 100 || !Number.isFinite(withholding)
-              ? "Enter a withholding rate from 0 to less than 100%."
-              : auto
-                ? "Pennyfield records interest from today, less any tax you enter. Missed dates are added when you open the app. Check against your statement."
-                : bond && !canPost && !source?.closedOn
-                  ? "Enter the interest per payment or add an issuer schedule to enable automatic credits."
-                  : undefined
+              ? "Enter a withholding rate below 100%."
+              : bond && !canPost && !source?.closedOn
+                ? "Enter interest per payment or a schedule to enable automatic credits."
+                : undefined
         }>
           {entered ? (
             <ListRow label="Issuer schedule" value={`${flows.length} payments`} />
           ) : (
-            <PickRow label="Interest paid" value={SCHEDULE_LABELS[payout]}
+            <PickRow label="Interest payment" info={<InfoTip term="payoutFrequency" />}
+              value={SCHEDULE_LABELS[payout]}
               options={SCHEDULES.filter((s) => !bond || s !== "cumulative" || s === payout)
                 .map((s) => ({ value: s, label: SCHEDULE_LABELS[s] }))}
               selected={payout} onSelect={setPayout} />
           )}
           {!bond ? (
-            <TextRow label="Annual rate" value={rateText} onChange={setRateText}
-              placeholder="% a year" keyboardType="decimal-pad" focus={focus} />
+            <TextRow label="Interest rate" info={<InfoTip term="interestRate" />} value={rateText} onChange={setRateText}
+              placeholder="% per year" keyboardType="decimal-pad" focus={focus} />
           ) : null}
           {!entered && periodic ? (
-            <FormRow label="First payout">
+            <FormRow label="First payment" info={<InfoTip term="firstPayout" />}>
               <DatePicker value={noon(first > maturityDate && !firstPayout ? maturityDate : first)}
                 mode="date" display="compact" minimumDate={noon(addDays(buyDate, 1))}
                 onChange={(ms) => setFirstPayout(toDateKey(ms))} />
             </FormRow>
           ) : null}
           {!entered && (periodic || bond) ? (
-            <TextRow label="Interest per payout" value={couponText} onChange={setCouponText}
+            <TextRow label="Interest per payment" info={<InfoTip term="interestPerPayout" />} value={couponText} onChange={setCouponText}
               placeholder={`${currencySymbol(currency)}0`} keyboardType="decimal-pad" focus={focus} />
           ) : null}
           {!entered ? (
-            <TextRow label={type === "fd" ? "Maturity amount" : "Principal back"}
+            <TextRow label={type === "fd" ? (periodic ? "Principal at maturity" : "Maturity value") : "Principal at maturity"}
+              info={<InfoTip term="maturityValue" />}
               value={redemptionText} onChange={setRedemptionText}
-              placeholder={units && faceValue ? "Face value" : "Amount paid"}
+              placeholder={units && faceValue ? "Face value" : "Amount invested"}
               keyboardType="decimal-pad" focus={focus} />
           ) : null}
           {canPost ? (
-            <PickRow label="Auto-credit to"
+            <PickRow label="Credit to" info={<InfoTip term="autoCredit" />}
               value={accounts.find((a) => a.id === target && !a.archivedAt)?.name ?? "Off"}
               options={[...accountOptions.filter((o) => o.value !== NONE && !accounts.find((a) => a.id === o.value)?.archivedAt),
                 { value: NONE, label: "Off" }]}
               selected={target} onSelect={setDestination} />
           ) : null}
           {auto ? (
-            <TextRow label="Tax withheld" value={taxText} onChange={setTaxText}
+            <TextRow label="Tax withheld" info={<InfoTip term="tds" />} value={taxText} onChange={setTaxText}
               placeholder="0%" keyboardType="decimal-pad" focus={focus} />
           ) : null}
         </ListGroup>
         {more ? (
-          <ListGroup header="Optional details">
+          <ListGroup header="Additional details">
             <ListRow label="Hide details" onPress={() => setMore(false)} />
             <TextRow label="Display name" value={name} onChange={setName}
               placeholder={fallbackName} focus={focus} />
             {bond ? (
-              <TextRow label="Yield to maturity" value={rateText} onChange={setRateText}
-                placeholder="% a year" keyboardType="decimal-pad" focus={focus} />
+              <TextRow label="Yield to maturity" info={<InfoTip term="ytm" />} value={rateText} onChange={setRateText}
+                placeholder="% per year" keyboardType="decimal-pad" focus={focus} />
             ) : null}
             <TextRow
               label="Platform"
+              info={<InfoTip term="platform" />}
               value={platform}
               onChange={setPlatform}
               focus={focus}
             />
             <TextRow
               label={type === "fd" ? "FD number" : "ISIN"}
+              info={<InfoTip term="reference" />}
               value={reference}
               onChange={setReference}
               focus={focus}
@@ -433,6 +439,7 @@ export function InvestmentForm({
             {type === "fd" ? null : (
               <TextRow
                 label="Rating"
+                info={<InfoTip term="rating" />}
                 value={rating}
                 onChange={setRating}
                 focus={focus}
@@ -441,6 +448,7 @@ export function InvestmentForm({
             {type === "fd" ? null : (
               <ListRow
                 label="Listed on an exchange"
+                labelInfo={<InfoTip term="listed" />}
                 switchValue={listed}
                 onSwitchChange={setListed}
               />
@@ -449,6 +457,7 @@ export function InvestmentForm({
               <>
                 <TextRow
                   label="Units"
+                  info={<InfoTip term="units" />}
                   value={unitsText}
                   onChange={setUnitsText}
                   keyboardType="decimal-pad"
@@ -456,6 +465,7 @@ export function InvestmentForm({
                 />
                 <TextRow
                   label="Face value per unit"
+                  info={<InfoTip term="faceValue" />}
                   value={faceText}
                   onChange={setFaceText}
                   placeholder={`${currencySymbol(currency)}0`}
@@ -464,6 +474,7 @@ export function InvestmentForm({
                 />
                 <TextRow
                   label="Price paid per unit"
+                  info={<InfoTip term="cleanPrice" />}
                   value={priceText}
                   onChange={setPriceText}
                   placeholder={`${currencySymbol(currency)}0`}
@@ -472,6 +483,7 @@ export function InvestmentForm({
                 />
                 <TextRow
                   label="Accrued interest at purchase"
+                  info={<InfoTip term="accrued" />}
                   value={accruedText}
                   onChange={setAccruedText}
                   placeholder={`${currencySymbol(currency)}0`}

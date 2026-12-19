@@ -67,10 +67,10 @@ export function BondImportPreview() {
       {names.length ? <Text variant="footnote" tone="secondary">{names.join(", ")}</Text> : null}
       {error ? <Text tone="warning">{error}</Text> : null}
       {!error && books && !valid.length ? <Text tone="warning">
-        No complete bond purchases found yet. Tap Add reports to pick the investment or cashflow report as well — Stable Bonds has no single consolidated file. A Wint Wealth master report works on its own.
+        No complete purchases found. Add the investment or cashflow report to complete the import.
       </Text> : null}
       {valid.length ? <Text variant="subhead" tone="secondary">
-        {valid.length} bond{valid.length === 1 ? "" : "s"} ready to import{skipped ? ` · ${skipped} incomplete` : ""}. Review before adding.
+        {valid.length} bond{valid.length === 1 ? "" : "s"} ready{skipped ? ` · ${skipped} incomplete` : ""}
       </Text> : null}
       {valid.map(({ bond, plan }) => {
         if ("skipped" in plan) return null;
@@ -83,7 +83,7 @@ export function BondImportPreview() {
           <Text variant="footnote" tone="secondary">{bond.platform} · {bond.isin}</Text>
           <Text variant="callout" numeric>{formatMoney(plan.input.amount, currency)}</Text>
           <Text variant="footnote" tone="secondary">
-            Bought {plan.input.buyDate} · {plan.input.maturityDate ? `Matures ${plan.input.maturityDate}` : "Maturity unknown"} · {plan.schedule.length} scheduled payouts
+            Purchased {plan.input.buyDate} · {plan.input.maturityDate ? `Matures ${plan.input.maturityDate}` : "No maturity date"} · {plan.schedule.length} payments
           </Text>
         </Card>;
       })}

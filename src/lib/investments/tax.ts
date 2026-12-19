@@ -211,7 +211,7 @@ export const TYPE_LABELS: Record<InvestmentType, string> = {
 
 export const PAYOUT_KIND_LABELS: Record<PayoutKind, string> = {
   interest: "Interest",
-  principal: "Part principal",
+  principal: "Principal",
   maturity: "Maturity",
   sale: "Sale",
 };

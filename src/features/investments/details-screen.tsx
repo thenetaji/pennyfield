@@ -20,6 +20,7 @@ import { investmentTips, type Tip } from "@/lib/investments/tips";
 import type { InvestmentType } from "@/db/schema";
 
 import { dateLabel } from "./format";
+import { InfoTip } from "./info-tip";
 import { TdsCard } from "./insight-cards";
 import { TipRow, TypeTile } from "./investments-screen";
 import { useBondImport } from "./use-bond-import";
@@ -176,6 +177,7 @@ export function InvestmentDetailsScreen() {
         />
         <ListRow
           label="Your tax slab"
+          labelInfo={<InfoTip term="taxSlab" />}
           value={slab === null ? "Not set" : `${slab}%`}
           chevron
           onPress={() => setSlabOpen(true)}

@@ -38,7 +38,7 @@ export function investmentTips(input: {
       id: `rating:${b.id}`,
       tone: "warning",
       title: `${b.name} is rated ${rating}`,
-      body: "Lower-rated bonds pay more because the risk of a missed payment is higher. Keep the amount in any one such issuer small.",
+      body: "Lower-rated bonds carry higher credit risk. Keep exposure to any single issuer moderate.",
       investmentId: b.id,
     });
   }
@@ -56,7 +56,7 @@ export function investmentTips(input: {
         id: `issuer:${issuer}`,
         tone: "warning",
         title: `${Math.round((amount / total) * 100)}% is with ${issuer}`,
-        body: "If one issuer misses payments, everything with them is at risk. Spreading across issuers limits the damage.",
+        body: "Concentration in one issuer increases credit risk. Consider spreading across issuers.",
       });
     }
   }
@@ -70,7 +70,7 @@ export function investmentTips(input: {
       id: `premium:${b.id}`,
       tone: "info",
       title: `Paid ${fmt(premium)} above face value`,
-      body: `${b.name} repays face value, so this ${fmt(premium)} comes out of your interest. The yield (YTM) you were shown already counts it.`,
+      body: `${b.name} repays face value at maturity. The premium reduces your interest return and is included in the yield to maturity.`,
       investmentId: b.id,
     });
   }
@@ -84,14 +84,14 @@ export function investmentTips(input: {
             id: `accrued:${b.id}`,
             tone: "info",
             title: `${fmt(accrued)} accrued interest paid`,
-            body: `You paid the seller of ${b.name} the interest built up since its last payout. It comes back in full with the next payout, so it isn't a loss.`,
+            body: `Paid to the seller for interest accrued since the last payment. It is recovered at the next payment.`,
             investmentId: b.id,
           }
         : {
             id: `accrued:${b.id}`,
             tone: "info",
             title: `${fmt(-accrued)} accrued interest received`,
-            body: `You were credited interest when buying ${b.name}, so its next payout is smaller by the same amount.`,
+            body: `Credited at purchase for accrued interest. The next payment will be reduced by the same amount.`,
             investmentId: b.id,
           },
     );
@@ -107,7 +107,7 @@ export function investmentTips(input: {
         id: "after-tax",
         tone: "info",
         title: `About ${net}% after tax`,
-        body: `Interest is taxed at your slab. Your average rate of ${round2(r)}% keeps about ${net}% after ${taxRate}% tax.`,
+        body: `Average rate ${round2(r)}% reduced by your ${taxRate}% tax slab.`,
       });
     }
   } else if (open.length > 0) {
@@ -115,7 +115,7 @@ export function investmentTips(input: {
       id: "slab",
       tone: "info",
       title: "Set your tax slab",
-      body: "See what your interest is worth after tax.",
+      body: "Show returns after tax.",
       action: "slab",
     });
   }
@@ -126,8 +126,8 @@ export function investmentTips(input: {
     tips.push({
       id: `maturing:${i.id}`,
       tone: "info",
-      title: `${fmt(i.amount)} back on ${dateLabel(i.maturityDate as DateKey)}`,
-      body: `${i.name} ends soon. Decide where this money goes next.`,
+      title: `${fmt(i.amount)} matures ${dateLabel(i.maturityDate as DateKey)}`,
+      body: `${i.name} matures soon. Plan where to reinvest the proceeds.`,
       investmentId: i.id,
     });
   }
@@ -140,7 +140,7 @@ export function investmentTips(input: {
       id: `discount:${b.id}`,
       tone: "good",
       title: `Bought ${fmt(discount)} below face value`,
-      body: `${b.name} repays face value, so you get this ${fmt(discount)} on top of the interest.`,
+      body: `${b.name} repays face value at maturity. The discount adds to your interest return.`,
       investmentId: b.id,
     });
   }

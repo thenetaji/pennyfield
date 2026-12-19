@@ -10,6 +10,8 @@ type Injected = { showSeparator?: boolean };
 type FormRowProps = Injected & {
   label: string;
   children: React.ReactNode;
+  /** Optional explanation shown beside the label. */
+  info?: React.ReactNode;
   /** Stacks the control under the label instead of beside it. */
   stacked?: boolean;
   minHeight?: number;
@@ -19,6 +21,7 @@ type FormRowProps = Injected & {
 function FormRow({
   label,
   children,
+  info,
   stacked = false,
   minHeight = 52,
   showSeparator = false,
@@ -33,7 +36,10 @@ function FormRow({
       }
       style={{ minHeight }}
     >
-      <Text variant="body">{label}</Text>
+      <View className="flex-row items-center gap-1.5">
+        <Text variant="body" className="shrink">{label}</Text>
+        {info}
+      </View>
       {children}
       {showSeparator ? (
         <View
@@ -52,6 +58,8 @@ function FormRow({
 
 type PickRowProps<T extends string | number | null> = Injected & {
   label: string;
+  /** Optional explanation shown beside the label. */
+  info?: React.ReactNode;
   value: string;
   title?: string;
   options: readonly Option<T>[];
@@ -63,6 +71,7 @@ type PickRowProps<T extends string | number | null> = Injected & {
 /** Row with a trailing value that opens the shared option picker. */
 function PickRow<T extends string | number | null>({
   label,
+  info,
   value,
   title,
   options,
@@ -76,6 +85,7 @@ function PickRow<T extends string | number | null>({
     <>
       <ListRow
         label={label}
+        labelInfo={info}
         value={value}
         chevron={!disabled}
         showSeparator={showSeparator}

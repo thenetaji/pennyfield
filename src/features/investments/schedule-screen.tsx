@@ -21,6 +21,7 @@ import { useExpectedFlows, useInvestment } from "@/data/hooks";
 import { DatePicker } from "@/features/transaction-form/date-picker";
 
 import { parseMinor } from "./format";
+import { InfoTip } from "./info-tip";
 
 type Line = {
   key: string;
@@ -32,7 +33,7 @@ type Line = {
 let lineSeq = 0;
 const nextKey = () => `l${(lineSeq += 1)}`;
 
-/** The payouts the app expects; edit them to match the issuer's schedule exactly. */
+/** Expected payments; edit them to match the issuer's schedule. */
 export function ScheduleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -85,12 +86,12 @@ export function ScheduleScreen() {
 
   const reset = () =>
     Alert.alert(
-      "Use the calculated schedule?",
-      "Your entered dates and amounts are removed.",
+      "Reset schedule?",
+      "Entered dates and amounts will be removed.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Use calculated",
+          text: "Reset",
           style: "destructive",
           onPress: () => {
             actions.investments.setSchedule(inv.id, []);
@@ -109,7 +110,7 @@ export function ScheduleScreen() {
     >
       <Stack.Screen
         options={{
-          title: "Payout schedule",
+          title: "Payment schedule",
           ...barRight(
             <HeaderButton
               symbol="checkmark"
@@ -119,11 +120,14 @@ export function ScheduleScreen() {
           ),
         }}
       />
-      <Text variant="footnote" tone="secondary" className="px-8">
-        {entered
-          ? "Entered from the issuer's schedule. Pennyfield uses these dates and amounts for returns, Coming up and TDS."
-          : "Worked out from the rate and dates. Change any date or amount to match the platform's schedule, then save."}
-      </Text>
+      <View className="flex-row items-start gap-1.5 px-8">
+        <Text variant="footnote" tone="secondary" className="shrink">
+          {entered
+            ? "From the issuer's schedule."
+            : "Calculated from the rate and dates. Edit to match your issuer."}
+        </Text>
+        <InfoTip term="schedule" size={14} />
+      </View>
       <ListGroup>
         {rows.map((l, i) => (
           <View
@@ -131,19 +135,22 @@ export function ScheduleScreen() {
             className="gap-2 border-b border-border bg-surface px-4 py-3"
           >
             <View className="flex-row items-center justify-between">
-              <Pressable
-                role="button"
-                accessibilityLabel={`${l.kind === "interest" ? "Interest" : "Principal"}, tap to switch`}
-                onPress={() =>
-                  patch(l.key, {
-                    kind: l.kind === "interest" ? "principal" : "interest",
-                  })
-                }
-              >
-                <Text variant="body" tone="accent">
-                  {l.kind === "interest" ? "Interest" : "Principal back"}
-                </Text>
-              </Pressable>
+              <View className="flex-row items-center gap-1.5">
+                <Pressable
+                  role="button"
+                  accessibilityLabel={`${l.kind === "interest" ? "Interest" : "Principal"}, tap to switch`}
+                  onPress={() =>
+                    patch(l.key, {
+                      kind: l.kind === "interest" ? "principal" : "interest",
+                    })
+                  }
+                >
+                  <Text variant="body" tone="accent">
+                    {l.kind === "interest" ? "Interest" : "Principal"}
+                  </Text>
+                </Pressable>
+                <InfoTip term="payoutTypes" size={13} />
+              </View>
               <DatePicker
                 value={keyToLocalMs(l.dateKey, 12)}
                 mode="date"
@@ -166,7 +173,7 @@ export function ScheduleScreen() {
               />
               <Pressable
                 role="button"
-                accessibilityLabel="Remove payout"
+                accessibilityLabel="Remove payment"
                 onPress={() =>
                   setLines((prev) =>
                     (prev ?? initial).filter((x) => x.key !== l.key),
@@ -186,7 +193,7 @@ export function ScheduleScreen() {
           </View>
         ))}
         <ListRow
-          label="Add payout"
+          label="Add payment"
           icon={{ name: "add", color: "blue" }}
           onPress={() =>
             setLines((prev) => [
@@ -214,9 +221,9 @@ export function ScheduleScreen() {
           <Button
             variant="secondary"
             onPress={reset}
-            accessibilityLabel="Use calculated schedule"
+            accessibilityLabel="Reset to calculated schedule"
           >
-            Use calculated schedule
+            Reset to calculated
           </Button>
         ) : null}
       </View>

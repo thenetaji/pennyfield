@@ -226,7 +226,7 @@ function Navigator() {
         <Stack.Screen name="investments/details" options={push("Details")} />
         <Stack.Screen
           name="investments/new"
-          options={formSheet("New investment")}
+          options={formSheet("Add investment")}
         />
         <Stack.Screen
           name="investments/[id]/index"
@@ -234,7 +234,7 @@ function Navigator() {
         />
         <Stack.Screen
           name="investments/[id]/schedule"
-          options={push("Payout schedule")}
+          options={push("Payment schedule")}
         />
         <Stack.Screen
           name="investments/[id]/edit"
@@ -242,7 +242,7 @@ function Navigator() {
         />
         <Stack.Screen
           name="investments/[id]/payout"
-          options={formSheet("Add payout")}
+          options={formSheet("Record payment")}
         />
         <Stack.Screen
           name="transaction/[id]/index"

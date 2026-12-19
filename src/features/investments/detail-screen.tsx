@@ -61,7 +61,7 @@ export function InvestmentDetailScreen() {
   const net = detail.totals.interest - detail.totals.tds;
   const outcome = open
     ? r && r.interestToCome > 0
-      ? { text: `+${fmt(r.interestToCome)} to come`, tone: "income" as const }
+      ? { text: `+${fmt(r.interestToCome)} interest remaining`, tone: "income" as const }
       : null
     : detail.gain !== null
       ? detail.gain < 0
@@ -87,7 +87,8 @@ export function InvestmentDetailScreen() {
             insights.taxRate !== null && inv.rate !== null ? pct(inv.rate * (1 - insights.taxRate / 100)) : undefined,
         },
         {
-          label: "You get back",
+          label: "Maturity value",
+          tip: "totalAtMaturity",
           value: open && r.expectedInterest > 0 ? fmt(r.totalAtMaturity) : undefined,
         },
       ]
@@ -123,24 +124,25 @@ export function InvestmentDetailScreen() {
     : [];
 
   const terms: Fact[] = [
-    { label: "Type", value: TYPE_LABELS[inv.type] },
-    { label: inv.type === "fd" ? "Bank" : "Issuer", value: inv.issuer || undefined },
-    { label: "Platform", value: inv.platform || undefined },
-    { label: inv.type === "fd" ? "FD number" : "ISIN", value: inv.reference || undefined },
-    { label: "Rating", value: inv.rating || undefined },
+    { label: "Type", value: TYPE_LABELS[inv.type], tip: "investmentType" },
+    { label: inv.type === "fd" ? "Bank" : "Issuer", value: inv.issuer || undefined, tip: "issuer" },
+    { label: "Platform", value: inv.platform || undefined, tip: "platform" },
+    { label: inv.type === "fd" ? "FD number" : "ISIN", value: inv.reference || undefined, tip: "reference" },
+    { label: "Rating", value: inv.rating || undefined, tip: "rating" },
     {
-      label: inv.type === "fd" ? "Rate" : "Yield (YTM)",
+      label: inv.type === "fd" ? "Interest rate" : "Yield to maturity",
       value: rateLabel(inv.rate),
-      tip: inv.type === "fd" ? undefined : "ytm",
+      tip: inv.type === "fd" ? "interestRate" : "ytm",
     },
-    { label: "Interest paid", value: SCHEDULE_LABELS[inv.payout] },
-    { label: "Bought", value: dateLabel(inv.buyDate) },
-    { label: "Matures", value: inv.maturityDate ? dateLabel(inv.maturityDate) : undefined },
-    { label: "Paid from", value: accountName(inv.fromAccountId) },
-    { label: "Taxed as", value: GAIN_CLASS_LABELS[gainClass(inv, tax.rules)] },
+    { label: "Interest payment", value: SCHEDULE_LABELS[inv.payout], tip: "payoutFrequency" },
+    { label: "Purchase date", value: dateLabel(inv.buyDate), tip: "purchaseDate" },
+    { label: "Maturity date", value: inv.maturityDate ? dateLabel(inv.maturityDate) : undefined, tip: "maturityDate" },
+    { label: "Paid from", value: accountName(inv.fromAccountId), tip: "paidFrom" },
+    { label: "Tax treatment", value: GAIN_CLASS_LABELS[gainClass(inv, tax.rules)] },
     {
-      label: `${tdsLabel} so far`,
+      label: `${tdsLabel} deducted`,
       value: detail.totals.tds > 0 ? fmt(detail.totals.tds) : undefined,
+      tip: "tds",
     },
     { label: "Note", value: inv.note || undefined },
   ];
@@ -198,10 +200,10 @@ export function InvestmentDetailScreen() {
       <View className="mt-6 flex-row gap-2 px-4">
         <Button variant="secondary" size="sm" className="rounded-full" onPress={() => record()}>
           <Text variant="subhead" className="font-medium">
-            Add payout
+            Record payment
           </Text>
         </Button>
-        {open ? (
+        {open && inv.type !== "fd" ? (
           <Button variant="secondary" size="sm" className="rounded-full" onPress={() => record("sale")}>
             <Text variant="subhead" className="font-medium">
               Record sale
@@ -211,9 +213,10 @@ export function InvestmentDetailScreen() {
       </View>
 
       <View className="mx-5 mt-4 gap-2">
-        <Text variant="subhead" tone="secondary">Net interest recorded · {fmt(net)}</Text>
+        <Text variant="subhead" tone="secondary">Net interest · {fmt(net)}</Text>
         {open && (inv.type === "bond" || inv.type === "gsec") ? (
-          <ListRow label="Auto-credit interest" chevron value={accountName(inv.autoAccountId) ?? "Set up"}
+          <ListRow label="Auto-credit" labelInfo={<InfoTip term="autoCredit" />} chevron
+            value={accountName(inv.autoAccountId) ?? "Off"}
             onPress={() => router.push({ pathname: "/investments/[id]/edit", params: { id } })} />
         ) : null}
       </View>
@@ -237,10 +240,10 @@ export function InvestmentDetailScreen() {
           </Card>
           <Text variant="footnote" tone="secondary" className="px-8 pt-2">
             {Math.abs(price.premium) < 100
-              ? "You paid face value, so nothing is lost or gained on the price."
+              ? "Purchased at face value."
               : price.premium > 0
-                ? `At the end you get ${fmt(price.faceTotal)} back, ${fmt(price.premium)} less than the ${fmt(price.cleanTotal)} you paid for the bonds. Your yield already counts this.`
-                : `At the end you get ${fmt(price.faceTotal)} back, ${fmt(-price.premium)} more than the ${fmt(price.cleanTotal)} you paid for the bonds.`}
+                ? `Face value at maturity is ${fmt(price.faceTotal)}, ${fmt(price.premium)} below the clean price paid. This is included in the yield.`
+                : `Face value at maturity is ${fmt(price.faceTotal)}, ${fmt(-price.premium)} above the clean price paid. This is included in the yield.`}
           </Text>
         </>
       ) : null}
@@ -250,7 +253,7 @@ export function InvestmentDetailScreen() {
         {facts(terms)}
         <View className="border-t border-border">
           <ListRow
-            label="Payout schedule"
+            label="Payment schedule"
             chevron
             onPress={() => router.push({ pathname: "/investments/[id]/schedule", params: { id: inv.id } })}
           />

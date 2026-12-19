@@ -21,8 +21,8 @@ export const TYPES: readonly InvestmentType[] = [
 export const SCHEDULE_LABELS: Record<InvestmentPayoutSchedule, string> = {
   monthly: "Monthly",
   quarterly: "Quarterly",
-  half_yearly: "Every 6 months",
-  yearly: "Yearly",
+  half_yearly: "Semi-annually",
+  yearly: "Annually",
   cumulative: "Cumulative",
   at_maturity: "At maturity",
 };
@@ -60,14 +60,14 @@ export function investmentLine(
   const inv = s.investment;
   if (s.status === "closed" && inv.closedOn)
     return `Closed ${dateLabel(inv.closedOn)}`;
-  if (s.status === "due") return "Matured, add the payout";
+  if (s.status === "due") return "Matured · payment due";
   const parts = [
     inv.maturityDate
       ? `Matures ${dateLabel(inv.maturityDate)}`
       : "No maturity date",
     rateLabel(inv.rate),
   ];
-  if (backAfter(inv, needBy) && needBy) parts.push("after you need it");
+  if (backAfter(inv, needBy) && needBy) parts.push("after target date");
   return parts.filter(Boolean).join(" · ");
 }
 

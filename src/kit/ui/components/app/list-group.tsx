@@ -14,6 +14,8 @@ type ListRowInjectedProps = { showSeparator?: boolean };
 
 type ListRowProps = ListRowInjectedProps & {
   label: string;
+  /** Optional explanation shown beside the label. */
+  labelInfo?: React.ReactNode;
   icon?: { name: string; color: CategoryColorKey };
   value?: string;
   subtitle?: string;
@@ -29,6 +31,7 @@ type ListRowProps = ListRowInjectedProps & {
 
 function ListRow({
   label,
+  labelInfo,
   icon,
   value,
   subtitle,
@@ -64,14 +67,17 @@ function ListRow({
         </View>
       ) : null}
       <View className="flex-1 py-1">
-        <Text
-          variant="body"
-          tone={destructive ? "expense" : "default"}
-          numberOfLines={1}
-          className={centered ? "text-center" : undefined}
-        >
-          {label}
-        </Text>
+        <View className={centered ? "flex-row items-center justify-center gap-1.5" : "flex-row items-center gap-1.5"}>
+          <Text
+            variant="body"
+            tone={destructive ? "expense" : "default"}
+            numberOfLines={1}
+            className={centered ? "text-center" : "shrink"}
+          >
+            {label}
+          </Text>
+          {labelInfo}
+        </View>
         {subtitle ? (
           <Text variant="subhead" tone="secondary" numberOfLines={1}>
             {subtitle}

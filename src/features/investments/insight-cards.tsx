@@ -51,14 +51,14 @@ export function SummaryCard({
   const top: Stat[] = [
     { label: "Invested", value: fmt(insights.invested) },
     {
-      label: "Return a year",
+      label: "Annual return",
       value: insights.xirr === null ? "–" : `${insights.xirr.toFixed(2)}%`,
       tone: insights.xirr !== null && insights.xirr < 0 ? "expense" : undefined,
     },
   ];
   const bottom: Stat[] = [
-    { label: "Interest earned so far", value: fmt(insights.accrued) },
-    { label: "Interest to come", value: fmt(insights.interestToCome) },
+    { label: "Interest earned", value: fmt(insights.accrued) },
+    { label: "Interest remaining", value: fmt(insights.interestToCome) },
   ];
   return (
     <Card className="mx-4 gap-2 rounded-[20px] px-4 pb-3 pt-3.5">
@@ -66,11 +66,11 @@ export function SummaryCard({
       <StatStrip stats={bottom} />
       {insights.interestToComeAfterTax === null ? (
         <Text variant="footnote" tone="accent" onPress={onSetSlab}>
-          Set your tax slab to see returns after tax
+          Set tax slab to show after-tax returns
         </Text>
       ) : (
         <Text variant="footnote" tone="secondary" numeric onPress={onSetSlab}>
-          {`After ${Number((insights.taxRate ?? 0).toFixed(1))}% tax: ${fmt(insights.interestToComeAfterTax)} to come`}
+          {`After ${Number((insights.taxRate ?? 0).toFixed(1))}% tax: ${fmt(insights.interestToComeAfterTax)} remaining`}
         </Text>
       )}
     </Card>
@@ -97,8 +97,7 @@ export function TdsCard({
         </Text>
       ))}
       <Text variant="footnote" tone="secondary">
-        If your total income is below the taxable limit, give the bank Form 15G
-        (15H if 60 or older) to stop TDS.
+        Submit Form 15G or 15H to the issuer if your income is below the taxable limit.
       </Text>
     </Card>
   );
@@ -125,8 +124,8 @@ export function UpcomingCard({
   return (
     <Card className="mx-4 rounded-[20px] px-4 py-3">
       <CardTitle
-        title="Coming to your bank"
-        detail={`${fmt(interest)} interest in 12 months`}
+        title="Upcoming payments"
+        detail={`${fmt(interest)} interest`}
       />
       {shown.map((p) => (
         <View
@@ -141,7 +140,7 @@ export function UpcomingCard({
               {p.name}
             </Text>
             <Text variant="caption" tone="secondary">
-              {p.kind === "interest" ? "Interest" : "Your money back"}
+              {p.kind === "interest" ? "Interest" : "Principal"}
             </Text>
           </View>
           <Text variant="subhead" numeric tone="income">
@@ -158,11 +157,7 @@ export function UpcomingCard({
         >
           {all ? "Show less" : `Show all ${insights.upcoming.length}`}
         </Text>
-      ) : (
-        <Text variant="footnote" tone="secondary" className="pt-1">
-          {"Expected from each investment's rate and schedule."}
-        </Text>
-      )}
+      ) : null}
     </Card>
   );
 }
@@ -207,7 +202,7 @@ export function MonthBars({
   );
 }
 
-/** Principal coming back per month for a year, to spot gaps and bunching. */
+/** Principal repayments per month for a year. */
 export function LadderCard({
   insights,
   fmt,
@@ -223,7 +218,7 @@ export function LadderCard({
   return (
     <Card className="mx-4 rounded-[20px] px-4 pb-3 pt-3.5">
       <CardTitle
-        title="Money coming back"
+        title="Principal repayments"
         detail={`${fmt(total)} in 12 months`}
       />
       <MonthBars
@@ -231,7 +226,7 @@ export function LadderCard({
         currency={insights.currency}
         locale={locale}
         fmt={fmt}
-        label="Money coming back per month"
+        label="Principal repayments per month"
       />
       {later > 0 ? (
         <Text variant="footnote" tone="secondary" numeric className="pt-1">

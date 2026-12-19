@@ -55,11 +55,11 @@ export function InvestmentsPage() {
           No investments yet
         </Text>
         <Text variant="subhead" tone="secondary" className="mt-1 text-center">
-          Track bonds, deposits and their payouts.
+          Track deposits, bonds and other investments.
         </Text>
         <View className="mt-8 gap-3 self-stretch">
           <Button size="lg" onPress={() => router.push("/investments/new")}>
-            Add bond
+            Add investment
           </Button>
           <Button size="lg" variant="secondary" onPress={() => void runImport()}>
             Import bond reports
@@ -91,12 +91,12 @@ export function InvestmentsPage() {
       <View className="px-5 pt-4">
         <View className="flex-row items-center justify-between">
           <Text variant="subhead" tone="secondary">Invested</Text>
-          <Button size="sm" onPress={() => router.push("/investments/new")}>Add bond</Button>
+          <Button size="sm" onPress={() => router.push("/investments/new")}>Add investment</Button>
         </View>
         <Amount value={fmt(insights.invested)} variant="hero" className="mt-1" />
         <View className="mt-4 flex-row gap-3">
           <View className="flex-1 gap-1">
-            <Text variant="footnote" tone="secondary">Net interest recorded</Text>
+            <Text variant="footnote" tone="secondary">Interest received</Text>
             <Text variant="headline" numeric tone="income">{fmt(received)}</Text>
           </View>
           {next ? <View className="flex-1 gap-1">
@@ -144,10 +144,10 @@ export function InvestmentsPage() {
           <Card className="mx-4 rounded-[20px] px-4 pb-3 pt-3.5">
             <View className="flex-row items-baseline justify-between pb-2">
               <Text variant="footnote" tone="secondary">
-                Expected interest
+                Estimated interest
               </Text>
               <Text variant="footnote" tone="secondary" numeric>
-                {`${fmt(incomeTotal)} in 12 months`}
+                {fmt(incomeTotal)}
               </Text>
             </View>
             <MonthBars
@@ -155,7 +155,7 @@ export function InvestmentsPage() {
               currency={currency}
               locale={money.locale}
               fmt={fmt}
-              label="Interest per month for the next 12 months"
+              label="Monthly interest, next 12 months"
             />
           </Card>
         </>
@@ -235,7 +235,7 @@ function HoldingRow({
   const sub = [
     TYPE_SHORT[inv.type],
     rateLabel(inv.rate),
-    inv.maturityDate ? `back ${monthYear(inv.maturityDate)}` : undefined,
+    inv.maturityDate ? `Matures ${monthYear(inv.maturityDate)}` : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -263,7 +263,7 @@ function HoldingRow({
         </Text>
         {toCome > 0 ? (
           <Text variant="caption" tone="tertiary" numeric className="mt-[3px]">
-            {`+${fmt(toCome)} to come`}
+            {`+${fmt(toCome)} interest`}
           </Text>
         ) : null}
       </View>
@@ -366,13 +366,13 @@ function HoldingGroup({
       Math.max(1, rated.reduce((n, s) => n + s.investment.amount, 0))
     : null;
   const ends = lots.map((s) => s.investment.maturityDate).filter((d): d is string => !!d);
-  const back =
+  const maturity =
     ends.length === 0
       ? undefined
       : monthYear(ends[0]!) === monthYear(ends[ends.length - 1]!)
-        ? `back ${monthYear(ends[0]!)}`
-        : `back ${monthYear(ends[0]!)} – ${monthYear(ends[ends.length - 1]!)}`;
-  const sub = [`${lots.length} buys`, rateLabel(rate), back].filter(Boolean).join(" · ");
+        ? `Matures ${monthYear(ends[0]!)}`
+        : `Matures ${monthYear(ends[0]!)} – ${monthYear(ends[ends.length - 1]!)}`;
+  const sub = [`${lots.length} holdings`, rateLabel(rate), maturity].filter(Boolean).join(" · ");
   return (
     <View>
       <Pressable
@@ -399,7 +399,7 @@ function HoldingGroup({
           </Text>
           {interest > 0 ? (
             <Text variant="caption" tone="tertiary" numeric className="mt-[3px]">
-              {`+${fmt(interest)} to come`}
+              {`+${fmt(interest)} interest`}
             </Text>
           ) : null}
         </View>
@@ -413,7 +413,7 @@ function HoldingGroup({
                 <View className="flex-row items-center gap-3 py-2.5 pl-[64px] pr-4">
                   <View className="min-w-0 flex-1">
                     <Text variant="subhead" numberOfLines={1}>
-                      {inv.maturityDate ? `Back ${dateLabel(inv.maturityDate)}` : "Open-ended"}
+                      {inv.maturityDate ? `Matures ${dateLabel(inv.maturityDate)}` : "No maturity date"}
                     </Text>
                     <Text variant="footnote" tone="secondary" numberOfLines={1}>
                       {[`Bought ${dateLabel(inv.buyDate)}`, rateLabel(inv.rate)].filter(Boolean).join(" · ")}

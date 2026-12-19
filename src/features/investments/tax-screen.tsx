@@ -14,6 +14,7 @@ import {
   useTaxYears,
 } from "@/data/hooks";
 import { PickRow } from "@/features/entry/form-row";
+import { InfoTip } from "@/features/investments/info-tip";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import { effectiveSlab, estimateTax } from "@/lib/investments/returns";
 import type {
@@ -97,6 +98,7 @@ export function TaxYearsScreen() {
         >
           <PickRow
             label="Tax rules"
+            info={<InfoTip term="taxRules" />}
             value={
               RULE_OPTIONS.find((o) => o.value === rulesSetting)?.label ?? ""
             }
@@ -115,6 +117,7 @@ export function TaxYearsScreen() {
           ) : null}
           <PickRow
             label="Your tax slab"
+            info={<InfoTip term="taxSlab" />}
             value={slab === null ? "Not set" : `${slab}%`}
             options={[
               ...[0, 5, 10, 15, 20, 25, 30].map((v) => ({
@@ -133,7 +136,7 @@ export function TaxYearsScreen() {
         <View className="pt-16">
           <EmptyState
             icon="taxes"
-            message="Interest and gains show here once you add a payout."
+            message="Interest and gains will appear after you record a payment."
           />
         </View>
       ) : (

@@ -63,7 +63,7 @@ export function MaturingCard({
                 tone={s.status === "due" ? "warning" : "secondary"}
               >
                 {s.status === "due"
-                  ? "Add payout"
+                  ? "Record payment"
                   : dateLabel(s.investment.maturityDate ?? today)}
               </Text>
               <Text variant="headline" numeric>

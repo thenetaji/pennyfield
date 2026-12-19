@@ -30,14 +30,14 @@ export function PayoutList({ rows, fmt, single = false }: {
   if (!rows.length) return null;
   return (
     <>
-      <SectionHeader title="Payouts" actionLabel={months.size > 2 ? all ? "Show less" : "All months" : undefined}
+      <SectionHeader title="Payments" actionLabel={months.size > 2 ? all ? "Show less" : "All months" : undefined}
         onAction={() => expand(!all)} />
       <View className="mx-4 gap-3">
         <SegmentedControl values={["Upcoming", due.length ? `Due · ${due.length}` : "Due", "Recorded"]}
-          selectedIndex={index} accessibilityLabel="Payout status"
+          selectedIndex={index} accessibilityLabel="Payment status"
           onChange={(i) => { select(i); expand(false); }} />
         {!selected.length ? <Text tone="secondary" variant="subhead" className="py-3 text-center">
-          {["No upcoming payouts", "Nothing due", "No payouts recorded yet"][index]}
+          {["No scheduled payments", "No payments due", "No payments recorded"][index]}
         </Text> : null}
         {Array.from(months).slice(0, all ? undefined : 2).map(([key, group]) => {
           const { month, year } = parseKey(group[0]!.dateKey);
@@ -52,7 +52,7 @@ export function PayoutList({ rows, fmt, single = false }: {
                 const account = accounts.find((a) => a.id === p.accountId);
                 const status = p.payoutId
                   ? [p.automatic ? "Auto" : "", account?.name ?? "No account", p.tds ? `${fmt(p.tds)} withheld` : ""]
-                  : index === 1 ? ["Record payout"] : p.accountId
+                  : index === 1 ? ["Record"] : p.accountId
                     ? [account && !account.archivedAt ? `Auto · ${account.name}` : "Check account"]
                     : [p.estimate ? "Estimate" : "Manual"];
                 const label = p.saleInterest ? "Sale interest" : PAYOUT_KIND_LABELS[p.kind];
