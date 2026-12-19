@@ -2,6 +2,11 @@
 
 All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.10.2] - 2026-12-19
+
+### Fixed
+- Sharing a report no longer closes the share sheet after "Saving report…" on sideloaded installs. SideStore and AltStore rename app groups for your signing team, so the share extension now reads the effective group from its entitlements and provisioning profile instead of the name baked in at build time.
+
 ## [0.10.1] - 2026-12-19
 
 ### Fixed

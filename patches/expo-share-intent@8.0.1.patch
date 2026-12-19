@@ -1,8 +1,21 @@
 diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/ios/ShareExtensionViewController.swift
-index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..24eab7f91c35b58f9d3d0d4a1cb1ebc0fade9af3 100644
 --- a/plugin/build/ios/ShareExtensionViewController.swift
 +++ b/plugin/build/ios/ShareExtensionViewController.swift
-@@ -26,9 +26,42 @@ class ShareViewController: UIViewController {
+@@ -6,11 +6,12 @@
+  */
+ import MobileCoreServices
+ import Photos
++import Security
+ import Social
+ import UIKit
+ 
+ class ShareViewController: UIViewController {
+-  let hostAppGroupIdentifier: String = "<GROUPIDENTIFIER>"
++  lazy var hostAppGroupIdentifier: String = resolveAppGroupIdentifier("<GROUPIDENTIFIER>")
+   let shareProtocol: String = "<SCHEME>"
+   let sharedKey: String = "<SCHEME>ShareKey"
+   let hideView: Bool = <HIDEVIEW>
+@@ -26,9 +27,42 @@
    let pkpassContentType: String = "com.apple.pkpass"
    let pdfContentType: String = UTType.pdf.identifier
    let vcardContentType: String = "public.vcard"
@@ -45,7 +58,7 @@ index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..24eab7f91c35b58f9d3d0d4a1cb1ebc0
      if hideView {
        view.backgroundColor = .clear
        view.isOpaque = false
-@@ -72,8 +105,7 @@ class ShareViewController: UIViewController {
+@@ -72,8 +106,7 @@
          } else if attachment.hasItemConformingToTypeIdentifier(textContentType) {
            await handleText(content: content, attachment: attachment, index: index)
          } else {
@@ -55,7 +68,7 @@ index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..24eab7f91c35b58f9d3d0d4a1cb1ebc0
          }
        }
      }
-@@ -445,6 +477,43 @@ class ShareViewController: UIViewController {
+@@ -445,6 +478,43 @@
      }
    }
  
@@ -99,20 +112,34 @@ index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..24eab7f91c35b58f9d3d0d4a1cb1ebc0
    private func handleFileURL(content: NSExtensionItem, url: URL, index: Int) async {
      // Always copy
      let fileName = self.getFileName(from: url, type: .file)
-@@ -457,13 +526,15 @@ class ShareViewController: UIViewController {
-         forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)!
-       .appendingPathComponent(newName)
-     let copied = Self.copyFile(at: url, to: newPath)
+@@ -452,18 +522,23 @@
+     let fileSize = self.getFileSize(from: url)
+     let mimeType = url.mimeType(ext: fileExtension)
+     let newName = "\(UUID().uuidString).\(fileExtension)"
+-    let newPath = FileManager.default
+-      .containerURL(
+-        forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)!
+-      .appendingPathComponent(newName)
+-    let copied = Self.copyFile(at: url, to: newPath)
 -    if copied {
 -      self.sharedMedia.append(
 -        SharedMediaFile(
 -          path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
 -          fileSize: fileSize, width: nil, height: nil, duration: nil, mimeType: mimeType,
 -          type: .file))
-+    if !copied {
+-    }
++    guard
++      let container = FileManager.default.containerURL(
++        forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)
++    else {
++      dismissWithError(message: "Pennyfield cannot reach its shared folder on this install.")
++      return
++    }
++    let newPath = container.appendingPathComponent(newName)
++    guard Self.copyFile(at: url, to: newPath) else {
 +      dismissWithError(message: "Could not save the shared file")
 +      return
-     }
++    }
 +    self.sharedMedia.append(
 +      SharedMediaFile(
 +        path: newPath.absoluteString, thumbnail: nil, fileName: fileName,
@@ -121,7 +148,7 @@ index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..24eab7f91c35b58f9d3d0d4a1cb1ebc0
  
      if index == (content.attachments?.count)! - 1 {
        let userDefaults = UserDefaults(suiteName: self.hostAppGroupIdentifier)
-@@ -490,24 +561,12 @@ class ShareViewController: UIViewController {
+@@ -490,24 +565,12 @@
    }
  
    private func redirectToHostApp(type: RedirectType) {
@@ -152,3 +179,133 @@ index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..24eab7f91c35b58f9d3d0d4a1cb1ebc0
    }
  
    enum RedirectType {
+@@ -794,3 +857,41 @@
+     return Int(index) < count ? self[Int(index)] : nil
+   }
+ }
++
++/// Sideloading tools (SideStore, AltStore) append the signing team to app group identifiers, so the
++/// group baked in at build time can be wrong on the device. Prefer it when it resolves, otherwise
++/// read the effective group from the process entitlements or the embedded provisioning profile.
++private func resolveAppGroupIdentifier(_ preferred: String) -> String {
++  for group in appGroupCandidates(preferred)
++  where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
++    return group
++  }
++  return preferred
++}
++
++private func appGroupCandidates(_ preferred: String) -> [String] {
++  var groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
++  groups.append(preferred)
++  if let task = SecTaskCreateFromSelf(nil),
++    let entitlements = SecTaskCopyValueForEntitlement(
++      task, "com.apple.security.application-groups" as CFString, nil) as? [String]
++  {
++    groups += entitlements
++  }
++  groups += embeddedProfileAppGroups()
++  return groups
++}
++
++private func embeddedProfileAppGroups() -> [String] {
++  guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
++    let data = try? Data(contentsOf: url),
++    let text = String(data: data, encoding: .isoLatin1),
++    let start = text.range(of: "<?xml"),
++    let end = text.range(of: "</plist>", range: start.lowerBound..<text.endIndex),
++    let xml = String(text[start.lowerBound..<end.upperBound]).data(using: .isoLatin1),
++    let plist = try? PropertyListSerialization.propertyList(from: xml, format: nil)
++      as? [String: Any],
++    let entitlements = plist["Entitlements"] as? [String: Any]
++  else { return [] }
++  return entitlements["com.apple.security.application-groups"] as? [String] ?? []
++}
+diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
+--- a/ios/ExpoShareIntentModule.swift
++++ b/ios/ExpoShareIntentModule.swift
+@@ -7,6 +7,7 @@
+ import ExpoModulesCore
+ import Foundation
+ import Photos
++import Security
+ 
+ public class ExpoShareIntentModule: Module {
+     // Each module class must implement the definition function. The definition consists of components
+@@ -162,18 +163,24 @@
+     }
+ 
+     private func getAppGroupIdentifier() -> String? {
+-        let appGroupIdentifier: String? =
++        let preferred: String? =
+             Bundle.main.object(forInfoDictionaryKey: "AppGroupIdentifier")
+             as? String
+-        if appGroupIdentifier == nil {
+-            self.sendEvent(
+-                "onError",
+-                [
+-                    "value":
+-                        "appGroupIdentifier is nil `\(String(describing: appGroupIdentifier))`"
+-                ])
+-        }
+-        return appGroupIdentifier
++        if let preferred {
++            let resolved = resolveAppGroupIdentifier(preferred)
++            if FileManager.default.containerURL(
++                forSecurityApplicationGroupIdentifier: resolved) != nil
++            {
++                return resolved
++            }
++        }
++        self.sendEvent(
++            "onError",
++            [
++                "value":
++                    "appGroupIdentifier is nil `\(String(describing: preferred))`"
++            ])
++        return nil
+     }
+ 
+     private func getAbsolutePath(for identifier: String) -> String? {
+@@ -291,3 +298,41 @@
+         return jsonString
+     }
+ }
++
++/// Sideloading tools (SideStore, AltStore) append the signing team to app group identifiers, so the
++/// group baked in at build time can be wrong on the device. Prefer it when it resolves, otherwise
++/// read the effective group from the process entitlements or the embedded provisioning profile.
++private func resolveAppGroupIdentifier(_ preferred: String) -> String {
++  for group in appGroupCandidates(preferred)
++  where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
++    return group
++  }
++  return preferred
++}
++
++private func appGroupCandidates(_ preferred: String) -> [String] {
++  var groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
++  groups.append(preferred)
++  if let task = SecTaskCreateFromSelf(nil),
++    let entitlements = SecTaskCopyValueForEntitlement(
++      task, "com.apple.security.application-groups" as CFString, nil) as? [String]
++  {
++    groups += entitlements
++  }
++  groups += embeddedProfileAppGroups()
++  return groups
++}
++
++private func embeddedProfileAppGroups() -> [String] {
++  guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
++    let data = try? Data(contentsOf: url),
++    let text = String(data: data, encoding: .isoLatin1),
++    let start = text.range(of: "<?xml"),
++    let end = text.range(of: "</plist>", range: start.lowerBound..<text.endIndex),
++    let xml = String(text[start.lowerBound..<end.upperBound]).data(using: .isoLatin1),
++    let plist = try? PropertyListSerialization.propertyList(from: xml, format: nil)
++      as? [String: Any],
++    let entitlements = plist["Entitlements"] as? [String: Any]
++  else { return [] }
++  return entitlements["com.apple.security.application-groups"] as? [String] ?? []
++}
