@@ -1,12 +1,7 @@
 diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/ios/ShareExtensionViewController.swift
 --- a/plugin/build/ios/ShareExtensionViewController.swift
 +++ b/plugin/build/ios/ShareExtensionViewController.swift
-@@ -6,11 +6,12 @@
-  */
- import MobileCoreServices
- import Photos
-+import Security
- import Social
+@@ -10,7 +10,7 @@
  import UIKit
  
  class ShareViewController: UIViewController {
@@ -15,7 +10,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
    let shareProtocol: String = "<SCHEME>"
    let sharedKey: String = "<SCHEME>ShareKey"
    let hideView: Bool = <HIDEVIEW>
-@@ -26,9 +27,42 @@
+@@ -26,9 +26,42 @@
    let pkpassContentType: String = "com.apple.pkpass"
    let pdfContentType: String = UTType.pdf.identifier
    let vcardContentType: String = "public.vcard"
@@ -58,7 +53,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
      if hideView {
        view.backgroundColor = .clear
        view.isOpaque = false
-@@ -72,8 +106,7 @@
+@@ -72,8 +105,7 @@
          } else if attachment.hasItemConformingToTypeIdentifier(textContentType) {
            await handleText(content: content, attachment: attachment, index: index)
          } else {
@@ -68,7 +63,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
          }
        }
      }
-@@ -445,6 +478,43 @@
+@@ -445,6 +477,43 @@
      }
    }
  
@@ -112,7 +107,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
    private func handleFileURL(content: NSExtensionItem, url: URL, index: Int) async {
      // Always copy
      let fileName = self.getFileName(from: url, type: .file)
-@@ -452,18 +522,23 @@
+@@ -452,18 +521,23 @@
      let fileSize = self.getFileSize(from: url)
      let mimeType = url.mimeType(ext: fileExtension)
      let newName = "\(UUID().uuidString).\(fileExtension)"
@@ -148,7 +143,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
  
      if index == (content.attachments?.count)! - 1 {
        let userDefaults = UserDefaults(suiteName: self.hostAppGroupIdentifier)
-@@ -490,24 +565,12 @@
+@@ -490,24 +564,12 @@
    }
  
    private func redirectToHostApp(type: RedirectType) {
@@ -179,14 +174,14 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
    }
  
    enum RedirectType {
-@@ -794,3 +857,41 @@
+@@ -794,3 +856,35 @@
      return Int(index) < count ? self[Int(index)] : nil
    }
  }
 +
 +/// Sideloading tools (SideStore, AltStore) append the signing team to app group identifiers, so the
 +/// group baked in at build time can be wrong on the device. Prefer it when it resolves, otherwise
-+/// read the effective group from the process entitlements or the embedded provisioning profile.
++/// read the effective group from ALTAppGroups or the embedded provisioning profile.
 +private func resolveAppGroupIdentifier(_ preferred: String) -> String {
 +  for group in appGroupCandidates(preferred)
 +  where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
@@ -198,12 +193,6 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
 +private func appGroupCandidates(_ preferred: String) -> [String] {
 +  var groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
 +  groups.append(preferred)
-+  if let task = SecTaskCreateFromSelf(nil),
-+    let entitlements = SecTaskCopyValueForEntitlement(
-+      task, "com.apple.security.application-groups" as CFString, nil) as? [String]
-+  {
-+    groups += entitlements
-+  }
 +  groups += embeddedProfileAppGroups()
 +  return groups
 +}
@@ -224,15 +213,7 @@ diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/
 diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
 --- a/ios/ExpoShareIntentModule.swift
 +++ b/ios/ExpoShareIntentModule.swift
-@@ -7,6 +7,7 @@
- import ExpoModulesCore
- import Foundation
- import Photos
-+import Security
- 
- public class ExpoShareIntentModule: Module {
-     // Each module class must implement the definition function. The definition consists of components
-@@ -162,18 +163,24 @@
+@@ -162,18 +162,24 @@
      }
  
      private func getAppGroupIdentifier() -> String? {
@@ -267,14 +248,14 @@ diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
      }
  
      private func getAbsolutePath(for identifier: String) -> String? {
-@@ -291,3 +298,41 @@
+@@ -291,3 +297,35 @@
          return jsonString
      }
  }
 +
 +/// Sideloading tools (SideStore, AltStore) append the signing team to app group identifiers, so the
 +/// group baked in at build time can be wrong on the device. Prefer it when it resolves, otherwise
-+/// read the effective group from the process entitlements or the embedded provisioning profile.
++/// read the effective group from ALTAppGroups or the embedded provisioning profile.
 +private func resolveAppGroupIdentifier(_ preferred: String) -> String {
 +  for group in appGroupCandidates(preferred)
 +  where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
@@ -286,12 +267,6 @@ diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
 +private func appGroupCandidates(_ preferred: String) -> [String] {
 +  var groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
 +  groups.append(preferred)
-+  if let task = SecTaskCreateFromSelf(nil),
-+    let entitlements = SecTaskCopyValueForEntitlement(
-+      task, "com.apple.security.application-groups" as CFString, nil) as? [String]
-+  {
-+    groups += entitlements
-+  }
 +  groups += embeddedProfileAppGroups()
 +  return groups
 +}

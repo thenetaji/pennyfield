@@ -2,6 +2,11 @@
 
 All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.10.4] - 2026-12-19
+
+### Fixed
+- **iOS build:** the share extension and app now find the signed app group from the embedded provisioning profile (and `ALTAppGroups`) without the unavailable `SecTask` API, so the sideloaded iOS build compiles and shared reports can reach the app.
+
 ## [0.10.3] - 2026-12-19
 
 ### Fixed
