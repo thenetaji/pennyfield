@@ -32,6 +32,7 @@ export function detailedLines(
     dateKey: transactions.dateKey,
     kind: transactions.kind,
     currency: transactions.currency,
+    side: transactions.side,
   };
   const plain = db
     .select({

@@ -35,6 +35,7 @@ import {
   useRecentMemos,
   useRecurringRule,
   useSettings,
+  useTagGroups,
   useTags,
   usePayeeAmounts,
   useTitleMemory,
@@ -42,6 +43,7 @@ import {
   useTodayKey,
   useTransaction,
 } from "@/data/hooks";
+import { defaultTags } from "@/features/tags/model";
 import { ValidationError } from "@/db/errors";
 import { normalizeTitle } from "@/db/repos/titleMemory";
 import type { TitleMemoryRow } from "@/db/schema";
@@ -178,6 +180,7 @@ function TransactionForm({
   );
   const people = usePeople();
   const allTags = useTags();
+  const tagGroups = useTagGroups();
 
   const [booted] = React.useState(() => {
     if (mode === "edit" && !source) return false;
@@ -193,6 +196,9 @@ function TransactionForm({
     });
     const now = Date.now();
     let draft: Draft = emptyDraft(defaults, now);
+    // A new entry starts with each tag group's default tag.
+    if (draft.kind === "expense" || draft.kind === "income")
+      draft.tagIds = defaultTags(tagGroups, allTags);
     if (source) {
       draft = draftFromTransaction(
         source,

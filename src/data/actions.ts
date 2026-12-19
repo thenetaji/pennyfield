@@ -154,6 +154,11 @@ export function createActions(db: Db) {
       create: plain(tags.createTag),
       update: plain(tags.updateTag),
       delete: plain(tags.deleteTag),
+      groups: {
+        create: plain(tags.createTagGroup),
+        update: plain(tags.updateTagGroup),
+        delete: plain(tags.deleteTagGroup),
+      },
       /** Replaces a transaction's tags. */
       setForTransaction: plain(tags.setTransactionTags),
     },

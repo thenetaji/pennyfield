@@ -14,6 +14,7 @@ import {
   people,
   recurringRules,
   settings,
+  tagGroups,
   tags,
   titleMemory,
   transactionSplits,
@@ -48,6 +49,7 @@ const TABLES: readonly TableSpec[] = [
   { key: "accounts", table: accounts, order: ["id"] },
   { key: "categories", table: categories, order: ["id"] },
   { key: "people", table: people, order: ["id"], optional: true },
+  { key: "tag_groups", table: tagGroups, order: ["id"], optional: true },
   { key: "tags", table: tags, order: ["id"], optional: true },
   {
     key: "recurring_rules",
@@ -421,6 +423,7 @@ export function localModifiedAt(db: Db): number {
     latest(budgets, "updatedAt"),
     latest(people, "createdAt"),
     latest(tags, "createdAt"),
+    latest(tagGroups, "createdAt"),
     latest(attachments, "createdAt"),
     latest(fxRates, "updatedAt"),
     latest(investments, "updatedAt"),

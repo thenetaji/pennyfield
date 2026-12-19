@@ -1,11 +1,15 @@
 import {
   canCreateTag,
   categoryBreakdown,
+  defaultTags,
+  groupSummary,
   nextTagColor,
   profitSummary,
   tagColorKey,
   tagPillColors,
+  tagSections,
   TAG_COLORS,
+  toggleTag,
 } from "./model";
 
 describe("tag colours", () => {
@@ -146,5 +150,45 @@ describe("profitSummary", () => {
     expect(
       profitSummary([row("income", 10, "2026-11-01")], toInr).roi,
     ).toBeNull();
+  });
+});
+
+describe("tag groups in the picker", () => {
+  const groups = [
+    { id: "who", name: "Who", exclusive: true, defaultTagId: "me" },
+    { id: "proj", name: "Project", exclusive: false, defaultTagId: null },
+    { id: "empty", name: "Empty", exclusive: true, defaultTagId: null },
+  ];
+  const tags = [
+    { id: "me", name: "Me", groupId: "who" },
+    { id: "kids", name: "Kids", groupId: "who" },
+    { id: "p1", name: "P1", groupId: "proj" },
+    { id: "p2", name: "P2", groupId: "proj" },
+    { id: "trip", name: "Trip", groupId: null },
+    { id: "orphan", name: "Orphan", groupId: "gone" },
+  ];
+
+  it("sections tags by group, then free tags, skipping empty groups", () => {
+    const sections = tagSections(groups, tags);
+    expect(sections.map((s) => s.group?.id ?? null)).toEqual(["who", "proj", null]);
+    expect(sections[2]?.tags.map((t) => t.id)).toEqual(["trip", "orphan"]);
+  });
+
+  it("swaps within a one-per-entry group and adds within a several-per-entry one", () => {
+    expect(toggleTag(["me", "trip"], "kids", tags, groups)).toEqual(["trip", "kids"]);
+    expect(toggleTag(["p1"], "p2", tags, groups)).toEqual(["p1", "p2"]);
+    expect(toggleTag(["me"], "me", tags, groups)).toEqual([]);
+    expect(toggleTag([], "trip", tags, groups)).toEqual(["trip"]);
+  });
+
+  it("starts new entries with each group's default while it is still in the group", () => {
+    expect(defaultTags(groups, tags)).toEqual(["me"]);
+    expect(defaultTags(groups, tags.map((t) => (t.id === "me" ? { ...t, groupId: null } : t)))).toEqual([]);
+  });
+
+  it("summarises a group", () => {
+    expect(groupSummary(groups[0]!, tags)).toBe("One per entry, starts as Me");
+    expect(groupSummary(groups[1]!, tags)).toBe("Several per entry");
+    expect(groupSummary(groups[2]!, tags)).toBe("One per entry");
   });
 });

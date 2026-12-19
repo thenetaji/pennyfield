@@ -4,23 +4,33 @@ import { View } from "react-native";
 
 import { Input, Pressable, SheetBar, SheetScroll, Text } from "@pennyfield/ui";
 import { useActions } from "@/data/actions";
-import { useTags } from "@/data/hooks";
+import { useTagGroups, useTags } from "@/data/hooks";
 import { ValidationError } from "@/db/errors";
-import { toggleId } from "@/features/transaction-form/logic";
 import { useDraftStore } from "@/features/transaction-form/store";
 import { AppIcon } from "@pennyfield/icons";
 import { Pop } from "@pennyfield/motion";
 import { haptic, useTokens } from "@pennyfield/theme";
 
-import { canCreateTag, matchesQuery, nextTagColor, TAG_COLORS } from "./model";
+import {
+  canCreateTag,
+  matchesQuery,
+  nextTagColor,
+  tagSections,
+  TAG_COLORS,
+  toggleTag,
+} from "./model";
 import { TagPill } from "./tag-pill";
 
-/** Multi-select of tags as coloured pills, with a field that searches and creates. Writes the draft as you tap. */
+/**
+ * Tags as coloured pills, one section per tag group, with a field that searches and creates. In a one-per-entry
+ * group, picking a tag replaces the group's other tag. Writes the draft as you tap.
+ */
 export function TagsSheet() {
   const router = useRouter();
   const actions = useActions();
   const { colors, category } = useTokens();
   const tags = useTags();
+  const groups = useTagGroups();
   const tagIds = useDraftStore((s) => s.tagIds);
   const [query, setQuery] = React.useState("");
   const [picked, setPicked] = React.useState<string | null>(null);
@@ -31,9 +41,10 @@ export function TagsSheet() {
   const shown = clean ? tags.filter((t) => matchesQuery(t.name, clean)) : tags;
 
   const toggle = (id: string) =>
-    useDraftStore
-      .getState()
-      .patch({ tagIds: toggleId(useDraftStore.getState().tagIds, id) });
+    useDraftStore.getState().patch({
+      tagIds: toggleTag(useDraftStore.getState().tagIds, id, tags, groups),
+    });
+  const sections = tagSections(groups, shown);
 
   const create = () => {
     try {
@@ -136,19 +147,37 @@ export function TagsSheet() {
           </Pressable>
         </View>
       ) : null}
-      {shown.length > 0 ? (
-        <View className="flex-row flex-wrap gap-2.5">
-          {shown.map((tag) => (
-            <TagPill
-              key={tag.id}
-              name={tag.name}
-              color={tag.color}
-              size="md"
-              selected={tagIds.includes(tag.id)}
-              onPress={() => toggle(tag.id)}
-            />
-          ))}
-        </View>
+      {sections.length > 0 ? (
+        sections.map((section) => (
+          <View key={section.group?.id ?? "free"} className="gap-2.5">
+            {sections.length > 1 || section.group ? (
+              <Text
+                variant="footnote"
+                tone="secondary"
+                className="px-1"
+                accessibilityRole="header"
+              >
+                {section.group
+                  ? section.group.exclusive
+                    ? `${section.group.name} · pick one`
+                    : section.group.name
+                  : "Other tags"}
+              </Text>
+            ) : null}
+            <View className="flex-row flex-wrap gap-2.5">
+              {section.tags.map((tag) => (
+                <TagPill
+                  key={tag.id}
+                  name={tag.name}
+                  color={tag.color}
+                  size="md"
+                  selected={tagIds.includes(tag.id)}
+                  onPress={() => toggle(tag.id)}
+                />
+              ))}
+            </View>
+          </View>
+        ))
       ) : creating ? null : (
         <Text variant="callout" tone="secondary" className="px-1">
           No tags yet

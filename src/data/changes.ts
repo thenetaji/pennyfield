@@ -7,6 +7,7 @@ export type TableName =
   | "transaction_splits"
   | "transaction_tags"
   | "tags"
+  | "tag_groups"
   | "people"
   | "attachments"
   | "recurring_rules"
@@ -26,6 +27,7 @@ export const ALL_TABLES: readonly TableName[] = [
   "transaction_splits",
   "transaction_tags",
   "tags",
+  "tag_groups",
   "people",
   "attachments",
   "recurring_rules",

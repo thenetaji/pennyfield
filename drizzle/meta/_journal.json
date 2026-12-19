@@ -71,6 +71,13 @@
       "when": 1797608225285,
       "tag": "0009_bond_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797700315798,
+      "tag": "0010_tag_groups",
+      "breakpoints": true
     }
   ]
 }

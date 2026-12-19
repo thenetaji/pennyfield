@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 
 import { IconTile, Pressable, Text } from "@pennyfield/ui";
-import type { BreakdownSlice } from "@/data/hooks";
+import type { BreakdownSlice, SlicePart } from "@/data/hooks";
 import { formatMoney, formatMoneyForSpeech } from "@pennyfield/money";
 import { durations, useTokens } from "@pennyfield/theme";
 
@@ -22,6 +22,8 @@ type RowProps = Money & {
   last: boolean;
   /** Group rows: whether the member categories are showing. */
   expanded?: boolean;
+  /** The row goes one level down when pressed. */
+  drills?: boolean;
   /** Largest amount among the rows at this level; bars scale to it. */
   max: number;
   onPress?: () => void;
@@ -30,11 +32,54 @@ type RowProps = Money & {
 const countLabel = (count: number) =>
   count === 1 ? "1 transaction" : `${count} transactions`;
 
+/** "Self 80% · Family 20%": the two largest parts of a split row. */
+export const partsCaption = (parts: readonly SlicePart[]): string =>
+  parts
+    .slice(0, 2)
+    .map((p) => `${p.name} ${p.percent}%`)
+    .join(" · ");
+
+/** A row's share bar cut into its parts, each in its own colour. The bar's length is still the row's share. */
+function PartsBar({
+  parts,
+  amount,
+  max,
+}: {
+  parts: readonly SlicePart[];
+  amount: number;
+  max: number;
+}) {
+  const { colors, category } = useTokens();
+  const length = max > 0 ? Math.max((amount / max) * 100, amount > 0 ? 2 : 0) : 0;
+  const total = parts.reduce((sum, p) => sum + p.amount, 0);
+  return (
+    <View
+      className="mt-1.5 h-1 overflow-hidden rounded-full"
+      style={{ backgroundColor: colors.fill }}
+    >
+      <View style={{ width: `${length}%`, height: 4 }} className="flex-row">
+        {parts.map((p, i) => (
+          <View
+            key={p.key}
+            style={{
+              flex: total > 0 ? p.amount / total : 0,
+              height: 4,
+              marginLeft: i === 0 ? 0 : 1,
+              backgroundColor: category[asColorKey(p.color)],
+            }}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Row({
   slice,
   nested = false,
   last,
   expanded,
+  drills = false,
   max,
   onPress,
   currency,
@@ -54,8 +99,9 @@ function Row({
     <Pressable
       role="button"
       disabled={!onPress}
-      accessibilityState={grouped ? { expanded } : undefined}
-      accessibilityLabel={`${slice.name}, ${formatMoneyForSpeech(slice.amount, currency, { sign: "none", locale })}, ${slice.percent} percent, ${countLabel(slice.count)}`}
+      accessibilityState={grouped && !drills ? { expanded } : undefined}
+      accessibilityHint={drills ? "Shows what is inside" : undefined}
+      accessibilityLabel={`${slice.name}, ${formatMoneyForSpeech(slice.amount, currency, { sign: "none", locale })}, ${slice.percent} percent, ${countLabel(slice.count)}${slice.parts.length > 0 ? `, ${partsCaption(slice.parts)}` : ""}`}
       onPress={onPress}
       scale={1}
       className="flex-row items-center bg-surface py-2.5 pr-4 active:bg-fill"
@@ -66,10 +112,21 @@ function Row({
         <Text variant={nested ? "callout" : "body"} numberOfLines={1}>
           {slice.name}
         </Text>
-        {nested ? null : (
+        {nested ? null : slice.parts.length > 0 ? (
+          <PartsBar parts={slice.parts} amount={slice.amount} max={max} />
+        ) : (
           <ShareBar amount={slice.amount} max={max} color={category[color]} />
         )}
-        {grouped || nested ? (
+        {!nested && slice.parts.length > 0 ? (
+          <Text
+            variant="caption"
+            tone="tertiary"
+            className="mt-1"
+            numberOfLines={1}
+          >
+            {partsCaption(slice.parts)}
+          </Text>
+        ) : grouped || nested ? (
           <Text variant="caption" tone="tertiary" className="mt-1">
             {grouped
               ? `${slice.children.length} ${slice.children.length === 1 ? "category" : "categories"}`
@@ -108,13 +165,22 @@ function Row({
 type BreakdownListProps = Money & {
   slices: readonly BreakdownSlice[];
   onOpen: (slice: BreakdownSlice) => void;
+  /** Rows that go one level down instead of opening or expanding. */
+  canDrill?: (slice: BreakdownSlice) => boolean;
+  onDrill?: (slice: BreakdownSlice) => void;
 };
 
 /**
  * One row per slice: icon, name, share bar (scaled to the largest row), amount and percent. A group row toggles its member categories
  * underneath; rows with a screen (category, tag, account) open it.
  */
-function BreakdownList({ slices, onOpen, ...money }: BreakdownListProps) {
+function BreakdownList({
+  slices,
+  onOpen,
+  canDrill,
+  onDrill,
+  ...money
+}: BreakdownListProps) {
   const [open, setOpen] = React.useState<ReadonlySet<string>>(new Set());
   const max = slices.reduce((m, s) => Math.max(m, s.amount), 0);
   const toggle = (key: string) =>
@@ -127,7 +193,8 @@ function BreakdownList({ slices, onOpen, ...money }: BreakdownListProps) {
   return (
     <>
       {slices.map((slice, index) => {
-        const grouped = slice.children.length > 0;
+        const drills = !!onDrill && (canDrill?.(slice) ?? false);
+        const grouped = !drills && slice.children.length > 0;
         const expanded = grouped && open.has(slice.key);
         const last = index === slices.length - 1;
         return (
@@ -141,8 +208,11 @@ function BreakdownList({ slices, onOpen, ...money }: BreakdownListProps) {
               max={max}
               last={last && !expanded}
               expanded={expanded}
+              drills={drills}
               onPress={
-                grouped
+                drills
+                  ? () => onDrill?.(slice)
+                  : grouped
                   ? () => toggle(slice.key)
                   : slice.target
                     ? () => onOpen(slice)

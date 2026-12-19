@@ -6,11 +6,19 @@ import {
   EmptyState,
   IconTile,
   Card,
+  ListGroup,
+  ListRow,
   Pressable,
   SegmentedControl,
   Text,
 } from "@pennyfield/ui";
-import { useSettings, useTagTotals, useTodayKey } from "@/data/hooks";
+import {
+  useSettings,
+  useTagGroups,
+  useTags,
+  useTagTotals,
+  useTodayKey,
+} from "@/data/hooks";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import { AppIcon } from "@pennyfield/icons";
 import { ALL_DATES, periodFor, periodLabel } from "@pennyfield/dates";
@@ -18,11 +26,11 @@ import { formatMoney } from "@pennyfield/money";
 import { Stagger } from "@pennyfield/motion";
 import { pressScale, useTokens } from "@pennyfield/theme";
 
-import { tagColorKey } from "./model";
+import { groupSummary, tagColorKey } from "./model";
 
 const SCOPES = ["Month", "All time"] as const;
 
-/** Every tag with its spend and count for the month or all time. */
+/** Tag groups, then every tag with its spend and count for the month or all time. */
 export function TagsScreen() {
   const router = useRouter();
   const { colors } = useTokens();
@@ -41,6 +49,8 @@ export function TagsScreen() {
     [scope, today, settings.week_start, settings.month_start],
   );
   const totals = useTagTotals(period);
+  const groups = useTagGroups();
+  const tags = useTags();
   const decimals = money.showDecimals ? undefined : 0;
 
   if (totals.length === 0) {
@@ -75,6 +85,30 @@ export function TagsScreen() {
         </Text>
       </Stagger>
       <Stagger index={1}>
+        <ListGroup
+          header="Groups"
+          footer="Group tags that answer one question, like who it was for or which project. Insights can then break spending down by the group."
+        >
+          {groups.map((g) => (
+            <ListRow
+              key={g.id}
+              label={g.name}
+              subtitle={`${tags.filter((t) => t.groupId === g.id).length} tags · ${groupSummary(g, tags)}`}
+              chevron
+              onPress={() =>
+                router.push({ pathname: "/tags/group/[id]", params: { id: g.id } })
+              }
+            />
+          ))}
+          <ListRow
+            label="New group"
+            onPress={() =>
+              router.push({ pathname: "/tags/group/[id]", params: { id: "new" } })
+            }
+          />
+        </ListGroup>
+      </Stagger>
+      <Stagger index={2}>
         <Card className="mx-4 p-0">
           {totals.map((t, i) => (
             <Pressable

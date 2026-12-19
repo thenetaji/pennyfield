@@ -21,6 +21,7 @@ const slice = (
   count: 1,
   target: null,
   children: [],
+  parts: [],
 });
 const fmt = {
   currency: "INR",

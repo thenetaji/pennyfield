@@ -108,15 +108,40 @@ export const people = sqliteTable("people", {
   createdAt: integer("created_at").notNull(),
 });
 
+/** A named set of tags that answer one question, like "For" (Self, Family) or "Project". */
+export const tagGroups = sqliteTable(
+  "tag_groups",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    /** One tag of the group per entry, so a breakdown by the group adds up to the total; off allows several. */
+    exclusive: integer("exclusive", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    /** Tag a new entry starts with; null leaves the group empty. Cleared when that tag leaves the group. */
+    defaultTagId: text("default_tag_id"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("tag_groups_name_unique").on(t.name)],
+);
+
 export const tags = sqliteTable(
   "tags",
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     color: text("color").notNull(),
+    /** The tag group this tag belongs to; null is a free tag. */
+    groupId: text("group_id").references(() => tagGroups.id, {
+      onDelete: "set null",
+    }),
     createdAt: integer("created_at").notNull(),
   },
-  (t) => [uniqueIndex("tags_name_unique").on(t.name)],
+  (t) => [
+    uniqueIndex("tags_name_unique").on(t.name),
+    index("tags_group_idx").on(t.groupId),
+  ],
 );
 
 export const transactions = sqliteTable(
@@ -392,6 +417,7 @@ export const schema = {
   transactions,
   transactionSplits,
   people,
+  tagGroups,
   tags,
   transactionTags,
   attachments,
@@ -415,6 +441,7 @@ export type TransactionRow = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
 export type PersonRow = typeof people.$inferSelect;
 export type NewPerson = typeof people.$inferInsert;
+export type TagGroupRow = typeof tagGroups.$inferSelect;
 export type TagRow = typeof tags.$inferSelect;
 export type NewTag = typeof tags.$inferInsert;
 export type TransactionTagRow = typeof transactionTags.$inferSelect;

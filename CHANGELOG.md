@@ -2,6 +2,16 @@
 
 All notable changes to Pennyfield. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- **Tag groups:** put tags that answer one question into a named group, like who a payment was for or which project it belongs to. A group can allow one tag per entry or several, and can give new entries a starting tag. Manage groups from **Tags**; the tag picker shows one section per group. Nothing is set up by default.
+- **Insights drill-down:** tap a row to go one level down (business or personal, then group, then category), with a breadcrumb to step back up. Any tag group can be the breakdown too.
+- **Split by:** split every row of a breakdown by a second dimension (business or personal, account, or a tag group) to see, for example, how each category divides between the tags of a group.
+- **Saved views:** save the current breakdown, drill-down, split and filters, and open it again from the top of the breakdown card.
+
+### Fixed
+- **Insights, business or personal:** the breakdown now follows an entry's own business or personal choice, like Home already did, instead of only its category's.
+
 ## [0.10.5] - 2026-12-19
 
 - **Bond reports:** review holdings grouped by provider. Import paid interest and withholding separately from future cashflows. Add matching payout or holdings reports to bonds already in Pennyfield.

@@ -2,8 +2,8 @@ import type { DateKey, Period } from "@pennyfield/dates";
 import { convertLine, type ConversionContext } from "./aggregate";
 import { normaliseTitle, type DetailedLine } from "./extras";
 
-/** What Insights can split a period's total by. */
-export type BreakdownBy =
+/** The fixed dimensions Insights can split a period's total by. */
+export type BaseBreakdownBy =
   | "category"
   | "group"
   | "side"
@@ -11,7 +11,13 @@ export type BreakdownBy =
   | "account"
   | "merchant";
 
-export const BREAKDOWN_BYS: readonly BreakdownBy[] = [
+/** A user's tag group as a dimension: `tg:<group id>`. */
+export type TagGroupBy = `tg:${string}`;
+
+/** What Insights can split a period's total by. */
+export type BreakdownBy = BaseBreakdownBy | TagGroupBy;
+
+export const BREAKDOWN_BYS: readonly BaseBreakdownBy[] = [
   "category",
   "group",
   "side",
@@ -20,7 +26,10 @@ export const BREAKDOWN_BYS: readonly BreakdownBy[] = [
   "merchant",
 ];
 
-/** Key prefixes; a key is `<prefix>:<id>` and `<prefix>:` alone means "none" (uncategorised, untagged, untitled). */
+/**
+ * Key prefixes; a key is `<prefix>:<id>` and `<prefix>:` alone means "none" (uncategorised, untagged, untitled).
+ * A tag group's none bucket is `tg:~<group id>`.
+ */
 export const KEY = {
   category: "c",
   group: "g",
@@ -28,15 +37,50 @@ export const KEY = {
   tag: "t",
   account: "a",
   merchant: "m",
+  tagGroup: "tg",
 } as const;
+
+/** The dimension for one tag group. */
+export const tagGroupBy = (groupId: string): TagGroupBy => `tg:${groupId}`;
+
+/** The group id of a tag-group dimension; null for the fixed ones. */
+export function tagGroupIdOf(by: string): string | null {
+  return by.startsWith("tg:") && by.length > 3 ? by.slice(3) : null;
+}
+
+/** Whether `value` is a dimension Insights understands (a fixed one, or a tag group). */
+export function isBreakdownBy(value: unknown): value is BreakdownBy {
+  return (
+    typeof value === "string" &&
+    ((BREAKDOWN_BYS as readonly string[]).includes(value) ||
+      tagGroupIdOf(value) !== null)
+  );
+}
 
 export interface BreakdownLookups {
   /** Group name of a category, or null when it stands alone. */
   groupOf: (categoryId: string | null) => string | null;
-  /** "Business" or "Personal" by the category's flag. */
-  sideOf: (categoryId: string | null) => string;
+  /** "Business" or "Personal": the entry's override when it has one, else the category's flag. */
+  sideOf: (
+    categoryId: string | null,
+    override?: "business" | "personal" | null,
+  ) => string;
   /** Tag ids on the line's transaction (split lines share their parent's tags). */
   tagsOf: (transactionId: string) => readonly string[];
+  /** The tag group a tag is filed under; null for a free tag. */
+  tagGroupOf?: (tagId: string) => string | null;
+  /** Whether a tag group allows only one tag per entry. */
+  exclusive?: (groupId: string) => boolean;
+}
+
+/** "Business" or "Personal" from an entry's override, falling back to its category's flag. */
+export function sideName(
+  override: "business" | "personal" | null | undefined,
+  categoryIsBusiness: boolean,
+): "Business" | "Personal" {
+  if (override === "business") return "Business";
+  if (override === "personal") return "Personal";
+  return categoryIsBusiness ? "Business" : "Personal";
 }
 
 export const categoryKey = (categoryId: string | null): string =>
@@ -60,7 +104,7 @@ export function breakdownKeys(
       return [group ? `${KEY.group}:${group}` : categoryKey(line.categoryId)];
     }
     case "side":
-      return [`${KEY.side}:${lookups.sideOf(line.categoryId)}`];
+      return [`${KEY.side}:${lookups.sideOf(line.categoryId, line.side ?? null)}`];
     case "tag": {
       const tags = lookups.tagsOf(line.transactionId);
       return tags.length === 0
@@ -71,7 +115,74 @@ export function breakdownKeys(
       return [`${KEY.account}:${line.accountId}`];
     case "merchant":
       return [`${KEY.merchant}:${normaliseTitle(line.title)}`];
+    default: {
+      const groupId = tagGroupIdOf(by);
+      if (groupId === null) return [];
+      const inGroup = [
+        ...new Set(
+          lookups
+            .tagsOf(line.transactionId)
+            .filter((id) => lookups.tagGroupOf?.(id) === groupId),
+        ),
+      ].sort();
+      // The none bucket names its group, so it reads "No <group>" and stays apart from other groups' none.
+      if (inGroup.length === 0) return [`${KEY.tagGroup}:~${groupId}`];
+      // One tag per entry: an entry that still carries two (tagged before the group existed) counts once.
+      const exclusive = lookups.exclusive?.(groupId) ?? true;
+      return (exclusive ? inGroup.slice(0, 1) : inGroup).map(
+        (id) => `${KEY.tagGroup}:${id}`,
+      );
+    }
   }
+}
+
+/** One level of a drill-down: the dimension and the bucket the user tapped in it. */
+export interface PathStep {
+  by: BreakdownBy;
+  key: string;
+  /** The bucket's name when it was tapped, for the breadcrumb. */
+  name: string;
+}
+
+/** Whether a line falls inside every step of a drill-down path. */
+export function inPath(
+  line: DetailedLine,
+  path: readonly Pick<PathStep, "by" | "key">[],
+  lookups: BreakdownLookups,
+): boolean {
+  return path.every((step) =>
+    breakdownKeys(step.by, line, lookups).includes(step.key),
+  );
+}
+
+/**
+ * The dimension one level below a tapped bucket; null when the next level is the entries themselves.
+ * A category that stands alone in the group breakdown goes straight to its merchants.
+ */
+export function nextBreakdown(
+  by: BreakdownBy,
+  key: string,
+): BreakdownBy | null {
+  if (parseKey(key).prefix === KEY.category) return "merchant";
+  switch (by) {
+    case "side":
+      return "group";
+    case "group":
+      return "category";
+    case "category":
+      return "merchant";
+    case "merchant":
+      return null;
+    default:
+      return "category";
+  }
+}
+
+/** Whether a dimension can count one entry in two buckets (free tags, or a tag group that allows several). */
+export function canOverlap(by: BreakdownBy, lookups: BreakdownLookups): boolean {
+  if (by === "tag") return true;
+  const groupId = tagGroupIdOf(by);
+  return groupId !== null && !(lookups.exclusive?.(groupId) ?? true);
 }
 
 /** Splits a key back into its prefix and id ("" for the none bucket). */

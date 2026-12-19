@@ -1,13 +1,23 @@
-import { listTags, listTagsWithTotals, type TagTotal } from "@/db/repos/tags";
+import {
+  listTagGroups,
+  listTags,
+  listTagsWithTotals,
+  type TagTotal,
+} from "@/db/repos/tags";
 import { listForPeriod, transactionsForTag } from "@/db/repos/transactions";
 import { ALL_DATES } from "@pennyfield/dates";
-import type { TagRow } from "@/db/schema";
+import type { TagGroupRow, TagRow } from "@/db/schema";
 import { useLiveData } from "@/data/use-live-data";
 import type { TransactionListItem } from "./useTransactions";
 
 /** Every tag, alphabetical. */
 export function useTags(): TagRow[] {
   return useLiveData(["tags"], "", listTags);
+}
+
+/** Every tag group, in the user's order. */
+export function useTagGroups(): TagGroupRow[] {
+  return useLiveData(["tag_groups"], "", listTagGroups);
 }
 
 /** Every tag with spent/earned/count for the period (display currency), biggest spend first. */
