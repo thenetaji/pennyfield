@@ -38,6 +38,8 @@ function FilterChips({
   const accountId = useActivityFilters((s) => s.accountId);
   const memoOnly = useActivityFilters((s) => s.memoOnly);
   const minAmount = useActivityFilters((s) => s.minAmount);
+  const maxAmount = useActivityFilters((s) => s.maxAmount);
+  const setMaxAmount = useActivityFilters((s) => s.setMaxAmount);
   const toggleMemo = useActivityFilters((s) => s.toggleMemo);
   const showRoundTrips = useActivityFilters((s) => s.showRoundTrips);
   const toggleRoundTrips = useActivityFilters((s) => s.toggleRoundTrips);
@@ -56,7 +58,12 @@ function FilterChips({
     ? accounts.find((a) => a.id === accountId)
     : undefined;
   const any =
-    kinds.length > 0 || !!category || !!account || memoOnly || minAmount !== null;
+    kinds.length > 0 ||
+    !!category ||
+    !!account ||
+    memoOnly ||
+    minAmount !== null ||
+    maxAmount !== null;
   const amountLabel = `Over ${formatMoney((minAmount ?? nextAmountStep(null) ?? 0) * 10 ** minorDigits(currency), currency, { locale, sign: "none", decimals: 0 })}`;
 
   return (
@@ -112,6 +119,13 @@ function FilterChips({
           toggleRoundTrips();
         }}
       />
+      {maxAmount !== null ? (
+        <Chip
+          label={`Under ${formatMoney(maxAmount * 10 ** minorDigits(currency), currency, { locale, sign: "none", decimals: 0 })}`}
+          selected
+          onPress={() => setMaxAmount(null)}
+        />
+      ) : null}
       {category ? (
         <Chip
           label={category.name}

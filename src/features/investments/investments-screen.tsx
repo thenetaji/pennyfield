@@ -1,33 +1,34 @@
 import { useRouter } from "expo-router";
 import * as React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
-import { addMonths, makeKey, monthShort, parseKey, type DateKey } from "@pennyfield/dates";
+import { addMonths, makeKey, parseKey, type DateKey } from "@pennyfield/dates";
 import { formatMoney } from "@pennyfield/money";
-import { Amount, Button, Card, Pressable, SectionHeader, Text } from "@pennyfield/ui";
+import { Amount, Button, Card, EmptyState, Pressable, SectionHeader, Text } from "@pennyfield/ui";
 import { AppIcon } from "@pennyfield/icons";
 import { useTokens } from "@pennyfield/theme";
 
-import {
-  useInvestmentInsights,
-  useInvestments,
-  useTodayKey,
-  type InvestmentSummary,
-} from "@/data/hooks";
+import { useInvestmentInsights, useInvestments, useTodayKey } from "@/data/hooks";
+import { StatStrip, type Stat } from "@/features/activity-chart/monthly-card";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import type { UpcomingPayout } from "@/lib/investments/returns";
-import type { InvestmentType } from "@/db/schema";
 
 import { dateLabel, rateLabel } from "./format";
+import { nextPayments, weightedRate } from "./holdings";
+import { useHoldingsView } from "./holdings-store";
+import {
+  AllocationCard,
+  HoldingControls,
+  HoldingsList,
+  HoldingsSearchField,
+  useShownHoldings,
+} from "./holdings-view";
 import { MonthBars } from "./insight-cards";
 import { useBondImport } from "./use-bond-import";
 
 import { PayoutList } from "./payout-list";
 
-const monthYear = (key: string) => {
-  const { month, year } = parseKey(key);
-  return `${monthShort(month)} ${year}`;
-};
+export { Hairline, TypeTile } from "./holdings-view";
 
 /** The Investments page of the Activity tab: what is invested, what it pays and when. Breakdowns and tools live on Details. */
 export function InvestmentsPage() {
@@ -37,9 +38,16 @@ export function InvestmentsPage() {
   const list = useInvestments();
   const insights = useInvestmentInsights();
   const { colors } = useTokens();
-  const [expanded, setExpanded] = React.useState<string | null>(null);
   const currency = insights.currency;
   const runImport = useBondImport(currency);
+  const searching = useHoldingsView((s) => s.searching);
+  const clearHoldings = useHoldingsView((s) => s.clear);
+  const open = React.useMemo(() => list.filter((s) => s.status !== "closed"), [list]);
+  const shown = useShownHoldings(open, today);
+  const nextByInvestment = React.useMemo(
+    () => nextPayments(insights.payments, today),
+    [insights.payments, today],
+  );
 
   if (list.length === 0) {
     return (
@@ -65,7 +73,6 @@ export function InvestmentsPage() {
     );
   }
 
-  const open = list.filter((s) => s.status !== "closed");
   const decimals = money.showDecimals ? undefined : 0;
   const fmt = (minor: number) =>
     formatMoney(minor, currency, { locale: money.locale, sign: "none", decimals });
@@ -78,65 +85,102 @@ export function InvestmentsPage() {
     !p.payoutId && p.dateKey === next.dateKey ? sum + p.amount : sum, 0) : 0;
   const income = interestByMonth(insights.upcoming, today);
   const incomeTotal = income.reduce((sum, m) => sum + m.amount, 0);
+  const rate = weightedRate(open);
+  const stats: Stat[] = [
+    { label: "Current value", value: fmt(insights.currentValue) },
+    { label: "Interest to come", value: fmt(insights.interestToCome), tone: "income" },
+    { label: "Received", value: fmt(received) },
+  ];
   return (
     <ScrollView
       className="flex-1"
       contentInsetAdjustmentBehavior="automatic"
       contentContainerClassName="pb-24"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
     >
-      <View className="px-5 pt-4">
-        <Text variant="subhead" tone="secondary">Invested</Text>
-        <Amount value={fmt(insights.invested)} variant="hero" className="mt-1" />
-        <View className="mt-4 flex-row gap-3">
-          <View className="flex-1 gap-1">
-            <Text variant="footnote" tone="secondary">Net interest received</Text>
-            <Text variant="headline" numeric tone="income">{fmt(received)}</Text>
+      {searching ? <HoldingsSearchField /> : null}
+      {searching ? null : (
+        <>
+          <View className="px-5 pt-4">
+            <Text variant="subhead" tone="secondary">Invested</Text>
+            <Amount value={fmt(insights.invested)} variant="hero" className="mt-1" />
+            <Text variant="footnote" tone="secondary" numeric className="mt-1">
+              {[
+                `${open.length} ${open.length === 1 ? "holding" : "holdings"}`,
+                rate === null ? undefined : `avg ${rateLabel(rate)}`,
+                insights.xirr === null ? undefined : `${insights.xirr.toFixed(2)}% XIRR`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
           </View>
-          {next ? <View className="flex-1 gap-1">
-            <Text variant="footnote" tone="secondary">Next payment</Text>
-            <Text variant="headline" numeric>{fmt(nextAmount)}</Text>
-            <Text variant="caption" tone="secondary">{dateLabel(next.dateKey)}</Text>
-          </View> : null}
-        </View>
-        <View className="mt-5 flex-row flex-wrap gap-2">
-          <Button size="sm" onPress={() => void runImport()}>Import reports</Button>
-          <Button size="sm" variant="secondary" onPress={() => router.push("/investments/new")}>
-            Add manually
-          </Button>
-        </View>
-      </View>
-      <PayoutList rows={insights.payments} fmt={fmt} />
+          <Card className="mx-4 mt-4 rounded-[20px] px-4 pb-3 pt-3.5">
+            <StatStrip stats={stats} />
+            <View className="flex-row items-center gap-3 pt-2">
+              <View
+                className="h-8 w-8 items-center justify-center rounded-[10px]"
+                style={{ backgroundColor: colors.fill }}
+              >
+                <AppIcon name="calendar" size={16} color={colors.text} />
+              </View>
+              <View className="min-w-0 flex-1">
+                <Text variant="footnote" tone="secondary">
+                  {next ? "Next payment" : "No payments coming"}
+                </Text>
+                {next ? (
+                  <Text variant="subhead" numberOfLines={1} className="font-medium">
+                    {`${dateLabel(next.dateKey)} · ${next.name}`}
+                  </Text>
+                ) : null}
+              </View>
+              {next ? (
+                <Text variant="headline" numeric>{fmt(nextAmount)}</Text>
+              ) : null}
+            </View>
+          </Card>
+          <View className="mt-4 flex-row flex-wrap gap-2 px-5">
+            <Button size="sm" onPress={() => void runImport()}>Import reports</Button>
+            <Button size="sm" variant="secondary" onPress={() => router.push("/investments/new")}>
+              Add manually
+            </Button>
+          </View>
+          {open.length > 0 ? (
+            <>
+              <SectionHeader title="Allocation" />
+              <AllocationCard open={open} fmt={fmt} />
+            </>
+          ) : null}
+          <PayoutList rows={insights.payments} fmt={fmt} />
+        </>
+      )}
       {open.length > 0 ? (
         <>
-          <SectionHeader title="Holdings" />
-          <Card className="mx-4 overflow-hidden rounded-[20px] p-0">
-            {groupHoldings(open).map((g, i) =>
-              g.lots.length === 1 ? (
-                <HoldingRow
-                  key={g.key}
-                  summary={g.lots[0]!}
-                  first={i === 0}
-                  fmt={fmt}
-                  onPress={() => openInvestment(g.lots[0]!.investment.id)}
-                />
-              ) : (
-                <HoldingGroup
-                  key={g.key}
-                  name={g.name}
-                  lots={g.lots}
-                  first={i === 0}
-                  expanded={expanded === g.key}
-                  onToggle={() => setExpanded((k) => (k === g.key ? null : g.key))}
-                  fmt={fmt}
-                  onOpen={openInvestment}
-                />
-              ),
-            )}
-          </Card>
+          {searching ? null : (
+            <SectionHeader
+              title="Holdings"
+              actionLabel={shown.filtered ? `${shown.shown.length} of ${open.length}` : undefined}
+            />
+          )}
+          <View className={searching ? "pt-2" : undefined}>
+            <HoldingControls open={open} platformCount={shown.platformCount} />
+          </View>
+          {shown.shown.length === 0 ? (
+            <EmptyState message="No matches" actionLabel="Clear filters" onAction={clearHoldings} />
+          ) : (
+            <HoldingsList
+              sections={shown.sections}
+              fmt={fmt}
+              today={today}
+              next={nextByInvestment}
+              toCome={(id) => insights.returns[id]?.interestToCome ?? 0}
+              onOpen={openInvestment}
+            />
+          )}
         </>
       ) : null}
 
-      {incomeTotal > 0 ? (
+      {incomeTotal > 0 && !searching ? (
         <>
           <SectionHeader title="Income" />
           <Card className="mx-4 rounded-[20px] px-4 pb-3 pt-3.5">
@@ -159,24 +203,26 @@ export function InvestmentsPage() {
         </>
       ) : null}
 
-      <Card className="mx-4 mt-8 overflow-hidden rounded-[20px] p-0">
-        <Pressable
-          role="button"
-          scale={0.98}
-          onPress={() => router.push("/investments/details")}
-          className="min-h-[58px] flex-row items-center gap-3 px-4 py-3"
-        >
-          <View className="min-w-0 flex-1">
-            <Text variant="callout" className="font-medium tracking-[-0.2px]">
-              Portfolio details
-            </Text>
-            <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
-              Tax and closed holdings
-            </Text>
-          </View>
-          <AppIcon name="chevron.right" size={13} color={colors.textTertiary} />
-        </Pressable>
-      </Card>
+      {searching ? null : (
+        <Card className="mx-4 mt-8 overflow-hidden rounded-[20px] p-0">
+          <Pressable
+            role="button"
+            scale={0.98}
+            onPress={() => router.push("/investments/details")}
+            className="min-h-[58px] flex-row items-center gap-3 px-4 py-3"
+          >
+            <View className="min-w-0 flex-1">
+              <Text variant="callout" className="font-medium tracking-[-0.2px]">
+                Portfolio details
+              </Text>
+              <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
+                Tax and closed holdings
+              </Text>
+            </View>
+            <AppIcon name="chevron.right" size={13} color={colors.textTertiary} />
+          </Pressable>
+        </Card>
+      )}
     </ScrollView>
   );
 }
@@ -192,193 +238,4 @@ function interestByMonth(upcoming: readonly UpcomingPayout[], today: DateKey) {
     if (slot) slot.amount += p.amount;
   }
   return months;
-}
-
-export function Hairline({ inset }: { inset: number }) {
-  const { colors } = useTokens();
-  return (
-    <View
-      className="absolute right-0 top-0"
-      style={{ left: inset, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }}
-    />
-  );
-}
-
-export function TypeTile({ type }: { type: InvestmentType }) {
-  const { colors } = useTokens();
-  return (
-    <View
-      className="h-9 w-9 items-center justify-center rounded-[11px]"
-      style={{ backgroundColor: colors.fill }}
-    >
-      <AppIcon name={TYPE_ICONS[type]} size={18} color={colors.text} />
-    </View>
-  );
-}
-
-function HoldingRow({
-  summary,
-  first,
-  fmt,
-  onPress,
-}: {
-  summary: InvestmentSummary;
-  first: boolean;
-  fmt: (minor: number) => string;
-  onPress: () => void;
-}) {
-  const inv = summary.investment;
-  const sub = [
-    TYPE_SHORT[inv.type],
-    rateLabel(inv.rate),
-    inv.maturityDate ? `Matures ${monthYear(inv.maturityDate)}` : undefined,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <Pressable
-      role="button"
-      accessibilityLabel={inv.name}
-      scale={0.98}
-      onPress={onPress}
-      className="min-h-[62px] flex-row items-center gap-3 px-4 py-3"
-    >
-      {first ? null : <Hairline inset={64} />}
-      <TypeTile type={inv.type} />
-      <View className="min-w-0 flex-1">
-        <Text variant="callout" numberOfLines={1} className="font-medium tracking-[-0.2px]">
-          {inv.name}
-        </Text>
-        <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
-          {sub}
-        </Text>
-      </View>
-      <View className="items-end">
-        <Text variant="callout" numeric className="font-semibold tracking-[-0.2px]">
-          {fmt(inv.amount)}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
-const TYPE_SHORT: Record<InvestmentType, string> = {
-  fd: "FD",
-  bond: "Bond",
-  gsec: "G-Sec",
-  tbill: "T-Bill",
-  other: "Other",
-};
-
-const TYPE_ICONS: Record<InvestmentType, string> = {
-  fd: "building.columns.fill",
-  bond: "doc.text.fill",
-  gsec: "shield.fill",
-  tbill: "doc.text.fill",
-  other: "chart.line.uptrend.xyaxis",
-};
-
-/** Buys of the same issuer, e.g. several UGRO series, shown as one holding. */
-function groupHoldings(list: readonly InvestmentSummary[]) {
-  const groups = new Map<string, { key: string; name: string; lots: InvestmentSummary[] }>();
-  for (const s of list) {
-    const inv = s.investment;
-    const name = (inv.issuer || inv.name).trim();
-    const key = `${inv.type}:${name.toLowerCase()}`;
-    const g = groups.get(key) ?? { key, name: inv.name, lots: [] };
-    g.lots.push(s);
-    groups.set(key, g);
-  }
-  for (const g of groups.values())
-    g.lots.sort((a, b) =>
-      (a.investment.maturityDate ?? "9").localeCompare(b.investment.maturityDate ?? "9"),
-    );
-  return [...groups.values()];
-}
-
-function HoldingGroup({
-  name,
-  lots,
-  first,
-  expanded,
-  onToggle,
-  fmt,
-  onOpen,
-}: {
-  name: string;
-  lots: InvestmentSummary[];
-  first: boolean;
-  expanded: boolean;
-  onToggle: () => void;
-  fmt: (minor: number) => string;
-  onOpen: (id: string) => void;
-}) {
-  const { colors } = useTokens();
-  const head = lots[0]!.investment;
-  const total = lots.reduce((n, s) => n + s.investment.amount, 0);
-  const rated = lots.filter((s) => s.investment.rate !== null);
-  const rate = rated.length
-    ? rated.reduce((n, s) => n + s.investment.amount * (s.investment.rate ?? 0), 0) /
-      Math.max(1, rated.reduce((n, s) => n + s.investment.amount, 0))
-    : null;
-  const ends = lots.map((s) => s.investment.maturityDate).filter((d): d is string => !!d);
-  const maturity =
-    ends.length === 0
-      ? undefined
-      : monthYear(ends[0]!) === monthYear(ends[ends.length - 1]!)
-        ? `Matures ${monthYear(ends[0]!)}`
-        : `Matures ${monthYear(ends[0]!)} – ${monthYear(ends[ends.length - 1]!)}`;
-  const sub = [`${lots.length} holdings`, rateLabel(rate), maturity].filter(Boolean).join(" · ");
-  return (
-    <View>
-      <Pressable
-        role="button"
-        accessibilityLabel={name}
-        accessibilityState={{ expanded }}
-        scale={0.98}
-        onPress={onToggle}
-        className="min-h-[62px] flex-row items-center gap-3 px-4 py-3"
-      >
-        {first ? null : <Hairline inset={64} />}
-        <TypeTile type={head.type} />
-        <View className="min-w-0 flex-1">
-          <Text variant="callout" numberOfLines={1} className="font-medium tracking-[-0.2px]">
-            {name}
-          </Text>
-          <Text variant="footnote" tone="secondary" numberOfLines={1} className="mt-[3px]">
-            {sub}
-          </Text>
-        </View>
-        <View className="items-end">
-          <Text variant="callout" numeric className="font-semibold tracking-[-0.2px]">
-            {fmt(total)}
-          </Text>
-        </View>
-        <AppIcon name={expanded ? "chevron.up" : "chevron.down"} size={12} color={colors.textTertiary} />
-      </Pressable>
-      {expanded
-        ? lots.map((s) => {
-            const inv = s.investment;
-            return (
-              <Pressable key={inv.id} role="button" onPress={() => onOpen(inv.id)}>
-                <View className="flex-row items-center gap-3 py-2.5 pl-[64px] pr-4">
-                  <View className="min-w-0 flex-1">
-                    <Text variant="subhead" numberOfLines={1}>
-                      {inv.maturityDate ? `Matures ${dateLabel(inv.maturityDate)}` : "No maturity date"}
-                    </Text>
-                    <Text variant="footnote" tone="secondary" numberOfLines={1}>
-                      {[`Bought ${dateLabel(inv.buyDate)}`, rateLabel(inv.rate)].filter(Boolean).join(" · ")}
-                    </Text>
-                  </View>
-                  <Text variant="subhead" numeric>
-                    {fmt(inv.amount)}
-                  </Text>
-                  <AppIcon name="chevron.right" size={12} color={colors.textTertiary} />
-                </View>
-              </Pressable>
-            );
-          })
-        : null}
-    </View>
-  );
 }

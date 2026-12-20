@@ -3,7 +3,9 @@ import {
   between,
   desc,
   eq,
+  gte,
   inArray,
+  lte,
   or,
   sql,
   type SQL,
@@ -269,13 +271,9 @@ export function getTransaction(
   return hydrate(db, rows)[0];
 }
 
-export function listForPeriod(
-  db: Db,
-  filter: PeriodFilter,
-): TransactionListItem[] {
-  const conditions: (SQL | undefined)[] = [
-    between(transactions.dateKey, filter.from, filter.to),
-  ];
+/** Where-clauses for the parts of a period filter other than the dates. */
+function filterConditions(filter: Omit<PeriodFilter, "from" | "to">): (SQL | undefined)[] {
+  const conditions: (SQL | undefined)[] = [];
   if (filter.kinds && filter.kinds.length > 0)
     conditions.push(inArray(transactions.kind, [...filter.kinds]));
   if (filter.accountId) {
@@ -307,6 +305,17 @@ export function listForPeriod(
       sql`coalesce(${transactions.side}, case when exists (select 1 from ${categories} where ${categories.isBusiness} = 1 and (${categories.id} = ${transactions.categoryId} or ${categories.id} in (select ${transactionSplits.categoryId} from ${transactionSplits} where ${transactionSplits.transactionId} = ${transactions.id}))) then 'business' else 'personal' end) = ${filter.side}`,
     );
   }
+  return conditions;
+}
+
+export function listForPeriod(
+  db: Db,
+  filter: PeriodFilter,
+): TransactionListItem[] {
+  const conditions: (SQL | undefined)[] = [
+    between(transactions.dateKey, filter.from, filter.to),
+    ...filterConditions(filter),
+  ];
   const rows = baseSelect(db)
     .where(and(...conditions))
     .orderBy(...newestFirst)
@@ -349,19 +358,38 @@ function amountClauses(text: string): SQL[] {
   return clauses;
 }
 
-export function search(db: Db, text: string): TransactionListItem[] {
+/** Narrows a search: kinds, category, account and an inclusive date range. */
+export type SearchFilter = Omit<PeriodFilter, "from" | "to"> & { from?: string; to?: string };
+
+/** True when the filter narrows anything, so a search can run with no text. */
+export function searchFilterActive(filter: SearchFilter | undefined): boolean {
+  return filterConditions(filter ?? {}).length > 0 || !!filter?.from || !!filter?.to;
+}
+
+export function search(db: Db, text: string, filter?: SearchFilter): TransactionListItem[] {
   const query = text.trim();
-  if (query === "") return [];
+  const narrowed = searchFilterActive(filter);
+  if (query === "" && !narrowed) return [];
   const like = `%${escapeLike(query)}%`;
-  const matches = or(
-    sql`${transactions.title} like ${like} escape '\\'`,
-    sql`${transactions.memo} like ${like} escape '\\'`,
-    sql`${people.name} like ${like} escape '\\'`,
-    sql`exists (select 1 from ${transactionTags} inner join ${tags} on ${tags.id} = ${transactionTags.tagId} where ${transactionTags.transactionId} = ${transactions.id} and ${tags.name} like ${like} escape '\\')`,
-    ...amountClauses(query),
-  );
+  const matches =
+    query === ""
+      ? undefined
+      : or(
+          sql`${transactions.title} like ${like} escape '\\'`,
+          sql`${transactions.memo} like ${like} escape '\\'`,
+          sql`${people.name} like ${like} escape '\\'`,
+          sql`exists (select 1 from ${transactionTags} inner join ${tags} on ${tags.id} = ${transactionTags.tagId} where ${transactionTags.transactionId} = ${transactions.id} and ${tags.name} like ${like} escape '\\')`,
+          ...amountClauses(query),
+        );
   const rows = baseSelect(db)
-    .where(matches)
+    .where(
+      and(
+        matches,
+        filter?.from ? gte(transactions.dateKey, filter.from) : undefined,
+        filter?.to ? lte(transactions.dateKey, filter.to) : undefined,
+        ...filterConditions(filter ?? {}),
+      ),
+    )
     .orderBy(...newestFirst)
     .limit(SEARCH_LIMIT)
     .all();
