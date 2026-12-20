@@ -16,7 +16,7 @@ import {
 } from "@pennyfield/ui";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as React from "react";
-import { Platform, ScrollView, TextInput, View } from "react-native";
+import { Platform, TextInput, View } from "react-native";
 import {
   useAccounts,
   useCategories,
@@ -371,13 +371,8 @@ function SearchFilterChips({
 
   return (
     <>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerClassName="items-center gap-2 px-4 pb-2"
-        className="grow-0"
-      >
+      {/* A plain View: the sheet stretches its first scroll view to full height, which put a horizontal row over the field. */}
+      <View className="flex-row flex-wrap items-center gap-2 px-4 pb-2">
         {chips.map((chip) => (
           <Chip
             key={chip.key}
@@ -402,7 +397,7 @@ function SearchFilterChips({
             </Text>
           </Pressable>
         ) : null}
-      </ScrollView>
+      </View>
       <OptionPicker
         visible={open !== null}
         title={open?.title ?? ""}

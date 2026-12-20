@@ -5,10 +5,8 @@ import {
   filterHoldings,
   groupHoldings,
   matchesQuery,
-  nextPayments,
   NO_PLATFORM,
   platformBreakdown,
-  termProgress,
   typeBreakdown,
   weightedRate,
 } from "./holdings";
@@ -142,29 +140,5 @@ describe("breakdowns", () => {
       ["bond", 66_000_00],
       ["fd", 50_000_00],
     ]);
-  });
-});
-
-describe("termProgress", () => {
-  it("is the part of the term gone, clamped", () => {
-    expect(termProgress({ buyDate: "2026-01-01", maturityDate: "2027-01-01" }, "2026-07-02")).toBeCloseTo(0.5, 1);
-    expect(termProgress({ buyDate: "2026-01-01", maturityDate: "2027-01-01" }, "2028-01-01")).toBe(1);
-    expect(termProgress({ buyDate: "2026-01-01", maturityDate: null }, "2026-06-01")).toBeNull();
-  });
-});
-
-describe("nextPayments", () => {
-  it("takes the first unpaid payment after today and adds same-day ones", () => {
-    const next = nextPayments(
-      [
-        { investmentId: "a", dateKey: "2026-12-01", amount: 5, kind: "interest" },
-        { investmentId: "a", dateKey: "2027-01-05", amount: 280, kind: "interest", payoutId: "p" },
-        { investmentId: "a", dateKey: "2027-01-26", amount: 280, kind: "interest" },
-        { investmentId: "a", dateKey: "2027-01-26", amount: 1000, kind: "principal" },
-        { investmentId: "a", dateKey: "2027-02-26", amount: 270, kind: "interest" },
-      ],
-      "2026-12-20",
-    );
-    expect(next.get("a")).toEqual({ dateKey: "2027-01-26", amount: 1280, principal: true });
   });
 });

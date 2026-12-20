@@ -9,12 +9,11 @@ import { AppIcon } from "@pennyfield/icons";
 import { useTokens } from "@pennyfield/theme";
 
 import { useInvestmentInsights, useInvestments, useTodayKey } from "@/data/hooks";
-import { StatStrip, type Stat } from "@/features/activity-chart/monthly-card";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import type { UpcomingPayout } from "@/lib/investments/returns";
 
-import { dateLabel, rateLabel } from "./format";
-import { nextPayments, weightedRate } from "./holdings";
+import { rateLabel } from "./format";
+import { weightedRate } from "./holdings";
 import { useHoldingsView } from "./holdings-store";
 import {
   AllocationCard,
@@ -43,11 +42,7 @@ export function InvestmentsPage() {
   const searching = useHoldingsView((s) => s.searching);
   const clearHoldings = useHoldingsView((s) => s.clear);
   const open = React.useMemo(() => list.filter((s) => s.status !== "closed"), [list]);
-  const shown = useShownHoldings(open, today);
-  const nextByInvestment = React.useMemo(
-    () => nextPayments(insights.payments, today),
-    [insights.payments, today],
-  );
+  const shown = useShownHoldings(open);
 
   if (list.length === 0) {
     return (
@@ -80,17 +75,9 @@ export function InvestmentsPage() {
     router.push({ pathname: "/investments/[id]", params: { id } });
 
   const received = list.reduce((sum, s) => sum + s.totals.interest - s.totals.tds, 0);
-  const next = insights.payments.find((p) => !p.payoutId && p.dateKey > today);
-  const nextAmount = next ? insights.payments.reduce((sum, p) =>
-    !p.payoutId && p.dateKey === next.dateKey ? sum + p.amount : sum, 0) : 0;
   const income = interestByMonth(insights.upcoming, today);
   const incomeTotal = income.reduce((sum, m) => sum + m.amount, 0);
   const rate = weightedRate(open);
-  const stats: Stat[] = [
-    { label: "Current value", value: fmt(insights.currentValue) },
-    { label: "Interest to come", value: fmt(insights.interestToCome), tone: "income" },
-    { label: "Received", value: fmt(received) },
-  ];
   return (
     <ScrollView
       className="flex-1"
@@ -105,40 +92,22 @@ export function InvestmentsPage() {
           <View className="px-5 pt-4">
             <Text variant="subhead" tone="secondary">Invested</Text>
             <Amount value={fmt(insights.invested)} variant="hero" className="mt-1" />
-            <Text variant="footnote" tone="secondary" numeric className="mt-1">
-              {[
-                `${open.length} ${open.length === 1 ? "holding" : "holdings"}`,
-                rate === null ? undefined : `avg ${rateLabel(rate)}`,
-                insights.xirr === null ? undefined : `${insights.xirr.toFixed(2)}% XIRR`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-          </View>
-          <Card className="mx-4 mt-4 rounded-[20px] px-4 pb-3 pt-3.5">
-            <StatStrip stats={stats} />
-            <View className="flex-row items-center gap-3 pt-2">
-              <View
-                className="h-8 w-8 items-center justify-center rounded-[10px]"
-                style={{ backgroundColor: colors.fill }}
-              >
-                <AppIcon name="calendar" size={16} color={colors.text} />
+            {rate !== null ? (
+              <Text variant="footnote" tone="secondary" numeric className="mt-1">
+                {`${open.length} ${open.length === 1 ? "holding" : "holdings"} · avg ${rateLabel(rate)}`}
+              </Text>
+            ) : null}
+            <View className="mt-4 flex-row gap-3">
+              <View className="flex-1 gap-1">
+                <Text variant="footnote" tone="secondary">Interest received</Text>
+                <Text variant="headline" numeric tone="income">{fmt(received)}</Text>
               </View>
-              <View className="min-w-0 flex-1">
-                <Text variant="footnote" tone="secondary">
-                  {next ? "Next payment" : "No payments coming"}
-                </Text>
-                {next ? (
-                  <Text variant="subhead" numberOfLines={1} className="font-medium">
-                    {`${dateLabel(next.dateKey)} · ${next.name}`}
-                  </Text>
-                ) : null}
+              <View className="flex-1 gap-1">
+                <Text variant="footnote" tone="secondary">Interest to come</Text>
+                <Text variant="headline" numeric>{fmt(insights.interestToCome)}</Text>
               </View>
-              {next ? (
-                <Text variant="headline" numeric>{fmt(nextAmount)}</Text>
-              ) : null}
             </View>
-          </Card>
+          </View>
           <View className="mt-4 flex-row flex-wrap gap-2 px-5">
             <Button size="sm" onPress={() => void runImport()}>Import reports</Button>
             <Button size="sm" variant="secondary" onPress={() => router.push("/investments/new")}>
@@ -163,19 +132,12 @@ export function InvestmentsPage() {
             />
           )}
           <View className={searching ? "pt-2" : undefined}>
-            <HoldingControls open={open} platformCount={shown.platformCount} />
+            <HoldingControls />
           </View>
           {shown.shown.length === 0 ? (
             <EmptyState message="No matches" actionLabel="Clear filters" onAction={clearHoldings} />
           ) : (
-            <HoldingsList
-              sections={shown.sections}
-              fmt={fmt}
-              today={today}
-              next={nextByInvestment}
-              toCome={(id) => insights.returns[id]?.interestToCome ?? 0}
-              onOpen={openInvestment}
-            />
+            <HoldingsList sections={shown.sections} fmt={fmt} onOpen={openInvestment} />
           )}
         </>
       ) : null}
