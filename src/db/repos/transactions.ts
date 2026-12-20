@@ -30,9 +30,10 @@ export {
   listForPeriod,
   recent,
   search,
+  searchFilterActive,
   transactionsForTag,
 } from "./transactionQueries";
-export type { PeriodFilter, TransactionListItem } from "./transactionQueries";
+export type { PeriodFilter, SearchFilter, TransactionListItem } from "./transactionQueries";
 
 export const MIN_SPLITS = 2;
 export const MAX_SPLITS = 8;

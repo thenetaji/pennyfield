@@ -16,6 +16,7 @@ import { CalendarView } from "@/features/calendar/calendar-view";
 import { monthOf, shiftMonth } from "@/features/calendar/grid";
 
 import { InvestmentsPage } from "@/features/investments/investments-screen";
+import { useHoldingsView } from "@/features/investments/holdings-store";
 import { AddFab } from "@/components/app/add-fab";
 import { foldRoundTrips } from "@/lib/ledger/round-trips";
 import { TopWash } from "@/components/app/surface";
@@ -34,6 +35,7 @@ import type { Payee } from "@/features/insights/payees-model";
 import { FilterChips } from "@/features/activity/filter-chips";
 import {
   activeFilterCount,
+  passesExtras,
   useActiveFilterCount,
   useActivityFilters,
 } from "@/features/activity/filter-store";
@@ -51,7 +53,7 @@ import {
   recentMonthPeriods,
   type Period,
 } from "@pennyfield/dates";
-import { convertWithRates, formatMoney, minorDigits } from "@pennyfield/money";
+import { formatMoney } from "@pennyfield/money";
 import { haptic } from "@pennyfield/theme";
 
 const ALL = "all";
@@ -82,6 +84,7 @@ function ActivityPage({ active }: { active: boolean }) {
   const accountId = useActivityFilters((s) => s.accountId);
   const memoOnly = useActivityFilters((s) => s.memoOnly);
   const minAmount = useActivityFilters((s) => s.minAmount);
+  const maxAmount = useActivityFilters((s) => s.maxAmount);
   const clear = useActivityFilters((s) => s.clear);
   const params = useLocalSearchParams<{
     filter?: string;
@@ -99,7 +102,7 @@ function ActivityPage({ active }: { active: boolean }) {
     }
   }, [params.filter]);
   const filtersActive =
-    activeFilterCount({ kinds, categoryId, accountId, memoOnly, minAmount }) > 0;
+    activeFilterCount({ kinds, categoryId, accountId, memoOnly, minAmount, maxAmount }) > 0;
 
   const allTime = choice === ALL;
   const month =
@@ -132,16 +135,11 @@ function ActivityPage({ active }: { active: boolean }) {
             .filter(Boolean)
             .join(" · "),
         }));
-    if (!memoOnly && minAmount === null) return shown;
-    const min =
-      minAmount === null ? 0 : minAmount * 10 ** minorDigits(money.displayCurrency);
-    return shown.filter(
-      (item) =>
-        (!memoOnly || item.memo.trim() !== "") &&
-        (min === 0 ||
-          convertWithRates(item.amount, item.currency, money.displayCurrency, money.rates) >= min),
+    if (!memoOnly && minAmount === null && maxAmount === null) return shown;
+    return shown.filter((item) =>
+      passesExtras(item, { memoOnly, minAmount, maxAmount }, money),
     );
-  }, [queried, showRoundTrips, memoOnly, minAmount, money.displayCurrency, money.rates, money.locale]);
+  }, [queried, showRoundTrips, memoOnly, minAmount, maxAmount, money]);
 
   const options = React.useMemo<readonly Option<string>[]>(
     () => [
@@ -507,17 +505,26 @@ export default function Activity() {
             headerLeft: () => null,
             unstable_headerLeftItems: () => [],
             ...barRight(
-              <HeaderButton
-                symbol="plus"
-                label="Add investment"
-                onPress={() =>
-                  Alert.alert("Add investment", undefined, [
-                    { text: "From a screenshot (AI)", onPress: () => router.push({ pathname: "/explore/ask", params: { attach: "1" } }) },
-                    { text: "Fill in by hand", onPress: () => router.push("/investments/new") },
-                    { text: "Cancel", style: "cancel" },
-                  ])
-                }
-              />,
+              <View className="flex-row items-center">
+                <HeaderButton
+                  symbol="magnifyingglass"
+                  label="Search holdings"
+                  onPress={() =>
+                    useHoldingsView.getState().setSearching(!useHoldingsView.getState().searching)
+                  }
+                />
+                <HeaderButton
+                  symbol="plus"
+                  label="Add investment"
+                  onPress={() =>
+                    Alert.alert("Add investment", undefined, [
+                      { text: "From a screenshot (AI)", onPress: () => router.push({ pathname: "/explore/ask", params: { attach: "1" } }) },
+                      { text: "Fill in by hand", onPress: () => router.push("/investments/new") },
+                      { text: "Cancel", style: "cancel" },
+                    ])
+                  }
+                />
+              </View>,
             ),
           }}
         />
