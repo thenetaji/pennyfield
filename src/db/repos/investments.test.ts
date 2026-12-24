@@ -71,6 +71,18 @@ it("imports a batch of bond updates and rolls back if any bond cannot be saved",
   ]);
 });
 
+it("does not import a payout again when the bank paid it early or slightly off", () => {
+  const { db, bank } = setup();
+  const input = { ...FD, type: "bond", name: "Example bond" } as const;
+  const bond = createInvestment(db, input);
+  addPayout(db, bond.id, { kind: "interest", dateKey: "2026-07-09", gross: 1_010, tds: 101, accountId: bank.id });
+  const report = (dateKey: string) => ({ id: bond.id, input, schedule: [], received: [{ kind: "interest" as const, dateKey, gross: 1_000, tds: 100 }] });
+  saveImportedBonds(db, [report("2026-07-10")]);
+  expect(getInvestmentDetail(db, bond.id, "2026-08-20")?.payouts).toMatchObject([{ gross: 1_010, accountId: bank.id }]);
+  saveImportedBonds(db, [report("2026-08-10")]);
+  expect(getInvestmentDetail(db, bond.id, "2026-08-20")?.payouts).toHaveLength(2);
+});
+
 describe("investments ledger", () => {
   it("moves the money from the bank into the Investments account", () => {
     const { db, bank } = setup();

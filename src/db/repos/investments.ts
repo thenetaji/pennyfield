@@ -10,7 +10,7 @@ import {
   type InvestmentStatus,
   type PayoutTotals,
 } from "@/lib/investments/tax";
-import { autoCredit, pendingFlows, withholding } from "@/lib/investments/payouts";
+import { autoCredit, isNear, pendingFlows, withholding } from "@/lib/investments/payouts";
 import { ValidationError } from "../errors";
 import {
   accounts,
@@ -746,8 +746,10 @@ export function saveImportedBonds(db: Db, bonds: readonly ImportedBond[]): void 
       }
       const existing = payoutsOf(tx, row.id);
       for (const payout of received) {
-        const match = existing.find((p) => p.dateKey === payout.dateKey &&
-          p.gross === payout.gross && (p.kind === "interest") === (payout.kind === "interest"));
+        // The report states the scheduled day and amount; what the bank paid can differ slightly.
+        const match = existing.find((p) => payout.kind === "interest"
+          ? p.kind === "interest" && !p.saleId && isNear({ dateKey: payout.dateKey, amount: payout.gross }, p)
+          : p.kind !== "interest" && p.dateKey === payout.dateKey && p.gross === payout.gross);
         if (match || (closes(payout.kind) && existing.some((p) => closes(p.kind)))) continue;
         // The report cannot identify which app account received the payment.
         existing.push(savePayout(tx, row.id, payout, now));

@@ -16,7 +16,7 @@ const arrival = (inv: PlannedInvestment, flow: ExpectedFlow): DateKey =>
 
 /** Issuers often pay a day or two early or late, and a few rupees off the schedule. */
 const SHIFT_DAYS = 7;
-const isNear = (flow: ExpectedFlow, p: PayoutRow) =>
+export const isNear = (flow: Pick<ExpectedFlow, "dateKey" | "amount">, p: Pick<PayoutRow, "dateKey" | "gross">) =>
   Math.abs(diffDays(flow.dateKey, p.dateKey)) <= SHIFT_DAYS &&
   Math.abs(flow.amount - p.gross) <= flow.amount * 0.05;
 

@@ -47,7 +47,13 @@ export function cashFlowMonths(
   period: Period,
   today: DateKey,
   settings: PeriodSettings,
+  /** Every month of the range instead of the latest ones. */
+  whole = false,
 ): Period[] {
+  if (whole) {
+    const count = Math.ceil(diffDays(period.from, period.to) / 28) + 1;
+    return monthPeriodsEnding(period.to, count, settings).filter((m) => m.to >= period.from);
+  }
   const end = period.to < today ? period.to : today < period.from ? period.to : today;
   if (period.type === "year") return monthPeriodsEnding(period.to, 12, settings);
   if (period.type === "custom" && diffDays(period.from, period.to) + 1 > 92) {

@@ -12,6 +12,7 @@ import type { MonthlyCashFlow } from "./cashflow-model";
 import { flowAmount, percentText } from "./labels";
 
 type CashFlowCardProps = {
+  title?: string;
   flow: MonthlyCashFlow;
   currency: string;
   locale?: string;
@@ -76,6 +77,7 @@ function Figure({
  */
 const CashFlowCard = React.memo(function CashFlowCard({
   flow,
+  title = "Cash flow",
   currency,
   locale,
 }: CashFlowCardProps) {
@@ -121,7 +123,7 @@ const CashFlowCard = React.memo(function CashFlowCard({
     [months],
   );
   const labels = React.useMemo(() => {
-    const step = months.length > 8 ? 2 : 1;
+    const step = Math.max(1, Math.ceil(months.length / 8));
     return months.flatMap((m, index) =>
       index % step === 0
         ? [{ index, text: monthShort(parseKey(m.key).month) }]
@@ -147,7 +149,7 @@ const CashFlowCard = React.memo(function CashFlowCard({
     .join("; ")}`;
   return (
     <>
-      <SectionHeader title="Cash flow" />
+      <SectionHeader title={title} />
       <Card className="mx-4 px-4 pb-2 pt-3">
         <Text variant="footnote" tone="tertiary" className="pb-1.5">
           {name}

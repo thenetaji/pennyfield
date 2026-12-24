@@ -48,7 +48,6 @@ import {
   periodLabel,
   addMonths,
   periodFor,
-  type DateKey,
   type Period,
   type PeriodSettings,
 } from "@pennyfield/dates";
@@ -136,7 +135,6 @@ import {
   categoryKeyOf,
   categoryTrends,
   comparePeriods,
-  totalsByCategory,
   trendsRange,
 } from "./trends-model";
 
@@ -225,7 +223,7 @@ export default function InsightsScreen() {
     linkedChapter ? CHAPTERS.indexOf(linkedChapter) + 1 : 1,
   );
   const showsChapter = (chapter: Chapter) =>
-    CHAPTERS.indexOf(chapter) < chaptersShown;
+    CHAPTERS.indexOf(chapter) < chaptersShown + (view.all ? 1 : 0); // All time has no Trends chapter
   const scrollRef = React.useRef<ScrollView>(null);
   const reveal = useScrollReveal();
   const revealIfNear = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -324,8 +322,8 @@ export default function InsightsScreen() {
 
   // One read of raw lines feeds the category trends, the comparison, payees and the monthly cash flow.
   const months = React.useMemo(
-    () => cashFlowMonths(period, today, periodSettings),
-    [period, today, periodSettings],
+    () => cashFlowMonths(period, today, periodSettings, view.all),
+    [period, today, periodSettings, view.all],
   );
   const linesRange = React.useMemo(() => {
     const trend = trendsRange(period);
@@ -362,32 +360,9 @@ export default function InsightsScreen() {
     );
     const shownSpans = first < 0 ? [] : spans.slice(first);
     const shownTotals = first < 0 ? [] : totals.slice(first);
-    const rows = shownTotals.map((t, i) => {
+    return shownTotals.map((t, i) => {
       const span = shownSpans[i]!;
-      return {
-        key: t.key,
-        label: periodLabel(span),
-        income: t.income,
-        spent: t.spent,
-        months: monthsCovered(span.from > allFrom ? span.from : allFrom, span.to < today ? span.to : today),
-        current: span.to >= today,
-      };
-    });
-    const perCategory = shownSpans.map((span) => totalsByCategory(lines.lines, "expense", span, lines.ctx));
-    return rows.map((row, i): YearRow => {
-      const before = rows[i - 1];
-      if (!before) return row;
-      const now = perCategory[i]!;
-      const was = perCategory[i - 1]!;
-      const movers = [...now.entries()]
-        .map(([id, total]) => ({
-          name: lines.categories.get(id)?.name ?? "Uncategorised",
-          change: Math.round(total / Math.max(1, row.months) - (was.get(id) ?? 0) / Math.max(1, before.months)),
-        }))
-        .filter((m) => m.change > 0)
-        .sort((a, b) => b.change - a.change)
-        .slice(0, 3);
-      return { ...row, movers, previousLabel: before.label };
+      return { key: t.key, from: span.from, label: periodLabel(span), income: t.income, spent: t.spent };
     });
   }, [view.all, allFrom, today, periodSettings, lines]);
   const context = React.useMemo<InsightsContext>(
@@ -665,9 +640,12 @@ export default function InsightsScreen() {
                   <AllTimeSummary
                     income={income.total}
                     spent={spending.total}
-                    months={monthsCovered(allFrom, today)}
                     years={years}
-                    yearTitle={taxStart === 1 ? "By year" : "By financial year"}
+                    onOpenYear={(year) => {
+                      setView((current) => ({ ...current, all: false, type: "year", anchor: year.from, custom: null }));
+                      reset();
+                      scrollRef.current?.scrollTo({ y: 0, animated: true });
+                    }}
                     currency={currency}
                     locale={money.locale}
                     decimals={decimals}
@@ -864,7 +842,7 @@ export default function InsightsScreen() {
           </Card>
           </Reveal>
 
-          {showsChapter("trend") ? (
+          {!view.all && showsChapter("trend") ? (
             <View onLayout={(e) => scrollToLinked("trend", e)}>
               <ChapterLabel title="Trends" />
             <Reveal>
@@ -879,7 +857,7 @@ export default function InsightsScreen() {
               locale={money.locale}
             />
 </Reveal>
-              {!view.all && (comparison.current > 0 || comparison.previous > 0) ? (
+              {(comparison.current > 0 || comparison.previous > 0) ? (
                 <Reveal>
 <CompareCard
                 comparison={comparison}
@@ -896,9 +874,9 @@ export default function InsightsScreen() {
           ) : null}
           {showsChapter("flow") ? (
             <View onLayout={(e) => scrollToLinked("flow", e)}>
-              <ChapterLabel title="Cash flow" />
+              {view.all ? null : <ChapterLabel title="Cash flow" />}
             <>
-              <Reveal>
+              {view.all ? null : <Reveal>
 <FlowCard
                 income={income}
                 spending={spending}
@@ -906,11 +884,12 @@ export default function InsightsScreen() {
                 locale={money.locale}
                 onOpenCategory={openCategoryId}
               />
-</Reveal>
+</Reveal>}
               {cashFlow.income > 0 || cashFlow.spent > 0 ? (
                 <Reveal>
 <CashFlowCard
                   flow={cashFlow}
+                  title={view.all ? "Month by month" : undefined}
                   currency={currency}
                   locale={money.locale}
                 />
@@ -930,7 +909,7 @@ export default function InsightsScreen() {
           ) : null}
           {showsChapter("payees") ? (
             <View onLayout={(e) => scrollToLinked("payees", e)}>
-              <ChapterLabel title="Payees" />
+              {view.all ? null : <ChapterLabel title="Payees" />}
               {showAnalyzer ? (
                 <AnalyzerSection
                   part="habits"
@@ -951,7 +930,7 @@ export default function InsightsScreen() {
           ) : null}
           {showsChapter("worth") ? (
             <View onLayout={(e) => scrollToLinked("worth", e)}>
-              <ChapterLabel title="Net worth" />
+              {view.all ? null : <ChapterLabel title="Net worth" />}
             <Reveal>
 <NetWorthCard
               period={period}
@@ -964,23 +943,20 @@ export default function InsightsScreen() {
             </View>
           ) : null}
 
-          <InvestmentsChapter label={<ChapterLabel title="Investments" />} />
+          {view.all ? null : <InvestmentsChapter label={<ChapterLabel title="Investments" />} />}
 
-          <ChapterLabel title="More" />
-          <View className="gap-3 px-4 pt-2">
-            <ReportEntryRow />
-            <ReviewEntryCards />
-          </View>
+          {view.all ? null : (
+            <>
+              <ChapterLabel title="More" />
+              <View className="gap-3 px-4 pt-2">
+                <ReportEntryRow />
+                <ReviewEntryCards />
+              </View>
+            </>
+          )}
         </Animated.View>
         </ScrollRevealProvider>
       </ScrollView>
     </View>
   );
-}
-
-/** Calendar months touched by a range of day keys, both ends included. */
-function monthsCovered(from: DateKey, to: DateKey) {
-  const [fy, fm] = from.split("-").map(Number) as [number, number];
-  const [ty, tm] = to.split("-").map(Number) as [number, number];
-  return Math.max(1, (ty - fy) * 12 + (tm - fm) + 1);
 }
