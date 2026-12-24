@@ -96,7 +96,7 @@ export function PayoutForm({
   const due = !!inv?.maturityDate && inv.maturityDate <= today && !inv.closedOn;
   const scheduled = inv && dueDate && dueDate <= today
     ? pendingFlows({ ...inv, schedule: flows }, payouts).find((f) =>
-        f.dateKey === dueDate && f.kind === (startKind === "interest" ? "interest" : "principal"))
+        f.payOn === dueDate && f.kind === (startKind === "interest" ? "interest" : "principal"))
     : undefined;
   const initialKind = source?.kind ?? startKind ?? (due ? "maturity" : "interest");
   const [kind, setKind] = React.useState<PayoutKind>(initialKind);
@@ -108,7 +108,7 @@ export function PayoutForm({
     toText(source?.tds ?? (scheduled && inv ? withholding(scheduled.amount, inv.withholdingPercent) : 0), digits),
   );
   const [dateKey, setDateKey] = React.useState<DateKey>(
-    source?.dateKey ?? scheduled?.dateKey ?? (initialKind === "maturity" && due && inv?.maturityDate ? inv.maturityDate : today),
+    source?.dateKey ?? scheduled?.payOn ?? (initialKind === "maturity" && due && inv?.maturityDate ? inv.maturityDate : today),
   );
   const [accountId, setAccountId] = React.useState<string>(() => {
     if (source) return source.accountId ?? NONE;

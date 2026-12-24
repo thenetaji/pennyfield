@@ -1,6 +1,24 @@
 import { diffDays, type DateKey } from "@pennyfield/dates";
 import type { InvestmentRow, PayoutRow } from "@/db/schema";
 import { expectedFlows, type ExpectedFlow, type PlannedInvestment } from "./returns";
+import { paymentDay } from "./working-days";
+
+/** A scheduled payment, and the working day its money should arrive. */
+export interface PendingFlow extends ExpectedFlow {
+  payOn: DateKey;
+}
+
+/** Bonds pay on working days; bank deposits pay on any day. */
+const arrival = (inv: PlannedInvestment, flow: ExpectedFlow): DateKey =>
+  inv.currency === "INR" && (inv.type === "bond" || inv.type === "gsec")
+    ? paymentDay(flow.dateKey, flow.kind)
+    : flow.dateKey;
+
+/** Issuers often pay a day or two early or late, and a few rupees off the schedule. */
+const SHIFT_DAYS = 7;
+const isNear = (flow: ExpectedFlow, p: PayoutRow) =>
+  Math.abs(diffDays(flow.dateKey, p.dateKey)) <= SHIFT_DAYS &&
+  Math.abs(flow.amount - p.gross) <= flow.amount * 0.05;
 
 export function hasCoupon(inv: PlannedInvestment) {
   return inv.schedule?.length
@@ -21,7 +39,7 @@ export const withholding = (amount: number, percent: number) =>
 export function pendingFlows(
   inv: PlannedInvestment,
   payouts: readonly PayoutRow[],
-): ExpectedFlow[] {
+): PendingFlow[] {
   if (inv.closedOn) return [];
   const flows: ExpectedFlow[] = [];
   for (const f of expectedFlows(inv)) {
@@ -44,13 +62,13 @@ export function pendingFlows(
       }
       continue;
     }
-    const exact = interest.find((f) => f.dateKey === p.dateKey);
-    const match = exact ?? interest.find((f) =>
-      f.amount === p.gross && Math.abs(diffDays(f.dateKey, p.dateKey)) <= 7,
-    );
+    const exact = interest.find((f) => f.dateKey === p.dateKey || (f.amount > 0 && arrival(inv, f) === p.dateKey));
+    const match = exact ?? interest
+      .filter((f) => f.amount > 0 && isNear(f, p))
+      .sort((a, b) => Math.abs(diffDays(a.dateKey, p.dateKey)) - Math.abs(diffDays(b.dateKey, p.dateKey)))[0];
     if (match) match.amount = 0;
   }
-  return flows.filter((f) => f.amount > 0);
+  return flows.filter((f) => f.amount > 0).map((f) => ({ ...f, payOn: arrival(inv, f) }));
 }
 
 /** Indicative only. Prorate the current coupon, never roll missed coupons into a sale. */

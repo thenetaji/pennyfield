@@ -495,7 +495,7 @@ function postInterest(db: Db, inv: InvestmentRow, today: DateKey, now: number): 
   if (!account || account.archivedAt || account.id === getSetting(db, "investments_account_id")) return 0;
   const plan = { ...inv, schedule: listSchedule(db, inv.id) };
   const due = pendingFlows(plan, payoutsOf(db, inv.id)).filter((flow) =>
-    flow.dateKey <= today && autoCredit(plan, flow),
+    flow.payOn <= today && autoCredit(plan, flow),
   );
   for (const flow of due) {
     const tds = withholding(flow.amount, inv.withholdingPercent);
@@ -505,10 +505,10 @@ function postInterest(db: Db, inv: InvestmentRow, today: DateKey, now: number): 
       amount: flow.amount - tds,
       accountId: account.id,
       categoryId: findOrCreateCategory(db, "income", INTEREST_CATEGORY),
-      occurredAt: noon(flow.dateKey),
+      occurredAt: noon(flow.payOn),
     }, now);
     db.insert(investmentPayouts).values({
-      id: newId(), investmentId: inv.id, kind: "interest", dateKey: flow.dateKey,
+      id: newId(), investmentId: inv.id, kind: "interest", dateKey: flow.payOn,
       gross: flow.amount, tds, accountId: account.id, transactionId: entry.id,
       automatic: true, createdAt: now,
     }).run();

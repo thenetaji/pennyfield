@@ -52,12 +52,14 @@ export function PayoutList({ rows, fmt, single = false }: {
               {group.map((p, i) => {
                 const { day } = parseKey(p.dateKey);
                 const account = accounts.find((a) => a.id === p.accountId);
-                const status = p.payoutId ? account?.name
+                const status = p.payoutId ? account?.name ?? "Not added to an account"
                   : index === 1 ? undefined
                     : p.accountId && (!account || account.archivedAt) ? "Check account"
                       : account?.name ?? (p.estimate ? "Estimated" : undefined);
+                const due = p.dueOn && p.dueOn !== p.dateKey ? parseKey(p.dueOn) : null;
+                const moved = due ? `Due ${due.day} ${monthShort(due.month)}, a holiday` : undefined;
                 const label = p.saleInterest ? "Sale interest" : PAYOUT_KIND_LABELS[p.kind];
-                const subtitle = [single ? undefined : label, status].filter(Boolean).join(" · ");
+                const subtitle = [single ? undefined : label, status, moved].filter(Boolean).join(" · ");
                 const id = p.investmentId;
                 return (
                   <Pressable key={p.key} role="button" scale={0.98}

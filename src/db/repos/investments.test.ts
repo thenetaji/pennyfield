@@ -331,6 +331,19 @@ describe("investments ledger", () => {
     expect(getAccountBalance(db, bank.id)).toBe(5_000_000 - 10_000_000 + 324_000);
   });
 
+  it("adds interest due on a weekend only on the next working day", () => {
+    const { db, bank } = setup();
+    const inv = createInvestment(db, {
+      ...FD, type: "bond", payout: "quarterly", buyDate: "2026-04-11", maturityDate: "2027-04-11",
+      firstPayoutDate: "2026-07-11", couponAmount: 180_000, fromAccountId: bank.id,
+      autoAccountId: bank.id, autoFrom: "2026-07-01",
+    }, at("2026-07-01"));
+    expect(postDueInterest(db, "2026-07-12", at("2026-07-12"))).toBe(0);
+    expect(postDueInterest(db, "2026-07-13", at("2026-07-13"))).toBe(1);
+    expect(postDueInterest(db, "2026-07-14", at("2026-07-14"))).toBe(0);
+    expect(getInvestmentDetail(db, inv.id, "2026-07-14")?.payouts).toMatchObject([{ dateKey: "2026-07-13", gross: 180_000 }]);
+  });
+
   it("does not repost an automatic payout deleted from Activity", () => {
     const { db, bank } = setup();
     const inv = createInvestment(db, {

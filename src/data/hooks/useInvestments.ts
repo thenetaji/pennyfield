@@ -119,6 +119,8 @@ export interface PortfolioInsights {
   payments: {
     key: string;
     dateKey: string;
+    /** The date on the schedule, when the money arrives on another working day. */
+    dueOn?: string;
     name: string;
     investmentId: string;
     payoutId?: string;
@@ -188,7 +190,7 @@ function readInsights(db: Db, today: DateKey): PortfolioInsights {
     for (const f of pendingFlows(inv, own)) {
       const accountId = autoCredit(inv, f);
       payments.push({ ...common, key: inv.id + f.dateKey + f.kind,
-        dateKey: f.dateKey, accountId, estimate: f.kind === "interest" && !hasCoupon(inv),
+        dateKey: f.payOn, dueOn: f.dateKey, accountId, estimate: f.kind === "interest" && !hasCoupon(inv),
         kind: f.kind === "principal" && f.dateKey === inv.maturityDate ? "maturity" : f.kind,
         amount: f.amount - (accountId ? withholding(f.amount, inv.withholdingPercent) : 0) });
     }

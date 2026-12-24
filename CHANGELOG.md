@@ -9,10 +9,12 @@ All notable changes to Pennyfield. The format follows [Keep a Changelog](https:/
 - **Split by:** split every row of a breakdown by a second dimension (business or personal, account, or a tag group) to see, for example, how each category divides between the tags of a group.
 - **Change them all:** rename an entry, or change its category or tags, and Pennyfield offers the same change for every other entry with that name, with Undo. Bank messages use your name from then on.
 - **Faster entry:** the note sits right under the name, with your earlier notes for that shop one tap away. A name you've used before fills its category and tags. Save sits above the keyboard.
+- **Bond holidays:** interest due on a weekend or public holiday is now expected, and added to your account, on the next working day. Principal is expected on the working day before.
 - **Saved views:** save the current breakdown, drill-down, split and filters, and open it again from the top of the breakdown card.
 
 ### Fixed
 - **Update check:** About now finds new Pennyfield releases again. It was still looking for the old release names.
+- **Bond payments:** one paid a day or two early, or a few rupees off the schedule, no longer leaves a second copy waiting. A payment saved without an account now says so.
 - **Bank messages:** a Shortcut now fills the amount even when the message isn't URL encoded or holds a web address. Indian Bank, IPPB and Airtel Payments Bank alerts are read, the account is found by bank name, and UPI names no longer carry the part after @.
 - **Insights, business or personal:** the breakdown now follows an entry's own business or personal choice, like Home already did, instead of only its category's.
 
