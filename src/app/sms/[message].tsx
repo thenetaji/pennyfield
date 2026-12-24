@@ -9,12 +9,13 @@ export default function SmsTransaction() {
   const { message } = useLocalSearchParams<{ message: string | string[] }>();
   const accounts = useAccounts();
   const [defaultAccountId] = useSetting("default_account_id");
+  const [aliases] = useSetting("title_aliases");
   const sms = Array.isArray(message) ? message[0] : message;
   return (
     <TransactionForm
       key={sms ?? "sms"}
       mode="new"
-      params={sms ? bankSmsPrefill(sms, accounts, defaultAccountId) : {}}
+      params={sms ? bankSmsPrefill(sms, accounts, defaultAccountId, aliases) : {}}
     />
   );
 }

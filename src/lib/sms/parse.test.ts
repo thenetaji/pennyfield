@@ -124,3 +124,17 @@ describe("bank alert validation", () => {
     expect(parseBankSms("Rs 99999999999999999999 debited")).toBeNull();
   });
 });
+
+describe("more Indian banks", () => {
+  it.each([
+    ["Received Rs.250.00 in your Kotak Bank AC X1234 from someone@ybl on 22-12-26.UPI Ref:851400000000.", 250, "income", "someone", "Kotak"],
+    ["Rs.1234.50 spent via Kotak Debit Card XX1234 at PAYPAL *EXAMPLE on 21/12/2026. Avl bal Rs.5000.00", 1234.5, "expense", "Paypal Example", "Kotak"],
+    ["A/c *1234 debited Rs. 29.00 on 23-12-26 to Airtel. UPI:672200000000. Not you? SMS BLOCK to 18000000000 - Indian Bank", 29, "expense", "Airtel", "Indian Bank"],
+    ["Rs.7000.00 credited to a/c *1234 on 18/12/2026 by a/c linked to VPA someone@ybl (UPI Ref no 672200000000) - Indian Bank", 7000, "income", "someone", "Indian Bank"],
+    ["A/C X1234 Debit Rs.80.00 for UPI to ravi store on 24-08-26 Ref 672200000000. If not you? SMS FREEZE to 18000000000-IPPB", 80, "expense", "ravi store", "IPPB"],
+    ["You have received a payment of Rs. 900.00 in a/c X1234 on 29/08/2026 20:10 from ASHA RAO thru IPPB. Info: UPI/CREDIT/672200000000.-IPPB", 900, "income", "Asha Rao", "IPPB"],
+    ["Rs.55 debited from your Airtel Payments Bank a/c 1234 via UPI to teashop@ybl. Txn ID 672200000000", 55, "expense", "teashop", "Airtel"],
+  ])("reads %s", (text, amount, kind, merchant, bank) => {
+    expect(parseBankSms(text)).toMatchObject({ amount, kind, merchant, bank, last4: "1234" });
+  });
+});

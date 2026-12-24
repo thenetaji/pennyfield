@@ -10,8 +10,9 @@ export type ParsedSms = {
 };
 
 const AMOUNT = /(?:\bRs\.?|\bINR|₹)\s*(\d[\d,]*(?:\.\d+)?)/i;
-const EXPENSE_WORDS = ["debited", "spent", "sent", "paid", "withdrawn", "purchase"];
-const INCOME_WORDS = ["credited", "received", "deposited", "refund"];
+// "Debit Rs.80" is a payment; "Debit Card" only names the card.
+const EXPENSE_WORDS = ["debited", "debit(?!\\s*card)", "spent", "sent", "paid", "withdrawn", "purchase"];
+const INCOME_WORDS = ["credited", "credit(?!\\s*(?:card|limit))", "received", "deposited", "refund"];
 
 const BANKS: [RegExp, string][] = [
   [/\bHDFC\b/i, "HDFC"],
@@ -26,6 +27,10 @@ const BANKS: [RegExp, string][] = [
   [/\bBOB\b/i, "BOB"],
   [/\bFederal\b/i, "Federal"],
   [/\bAU\b/, "AU"],
+  [/\bIndian\s+Bank\b/i, "Indian Bank"],
+  [/\bIPPB\b|\bIndia\s+Post\s+Payments\b/i, "IPPB"],
+  [/\bAirtel\s+Payments?\s+Bank\b/i, "Airtel"],
+  [/\bJupiter\b/i, "Jupiter"],
 ];
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -96,10 +101,14 @@ function tidy(raw: string): string | null {
 function findMerchant(text: string, kind: "expense" | "income"): string | null {
   const vpa = /\bto\s+VPA\s+([A-Za-z0-9._\-]+)@/i.exec(text) ?? /\bfrom\s+VPA\s+([A-Za-z0-9._\-]+)@/i.exec(text);
   if (vpa) return tidy(vpa[1]!);
+  const upi = (kind === "expense" ? /\bto\s+([A-Za-z0-9._\-]+)@[A-Za-z]/i : /\bfrom\s+([A-Za-z0-9._\-]+)@[A-Za-z]/i).exec(text);
+  const upiName = upi ? tidy(upi[1]!) : null;
+  if (upiName) return upiName;
   const patterns = [
     /\b(?:trf|transfer)\s+to\s+(.+?)(?:\s+(?:on|Ref|Refno|UPI|via)\b|[.,;]|$)/i,
     /\bto\s+(?!VPA\b|A\/c\b|account\b|your\b|my\b)(.+?)\s+on\b/i,
     /\bat\s+(.+?)(?:\s+on\b|[.,;]|$)/i,
+    ...(kind === "expense" ? [/\bto\s+(?!VPA\b|A\/c\b|account\b|your\b|my\b)([A-Za-z][^.,;]*)(?:[.,;]|$)/i] : []),
   ];
   for (const re of patterns) {
     const m = re.exec(text);
@@ -112,12 +121,12 @@ function findMerchant(text: string, kind: "expense" | "income"): string | null {
   if (info) {
     const part = info[1]!
       .split("/")
-      .find((p) => /[A-Za-z]/.test(p) && !/^(UPI|IMPS|NEFT|POS|DR|CR|P2A|P2M|P2P)$/i.test(p));
+      .find((p) => /[A-Za-z]/.test(p) && !/^\d{6}/.test(p) && !/^(UPI|IMPS|NEFT|POS|DR|CR|P2A|P2M|P2P|CREDIT|DEBIT)$/i.test(p));
     const name = part ? tidy(part) : null;
     if (name) return name;
   }
   if (kind === "income") {
-    const m = /\bfrom\s+(?!VPA\b|A\/c\b)(.+?)(?:\s+(?:on|Ref|Refno|UPI|via|to)\b|[.,;]|$)/i.exec(text);
+    const m = /\bfrom\s+(?!VPA\b|A\/c\b)(.+?)(?:\s+(?:on|Ref|Refno|UPI|via|thru|through|to)\b|[.,;]|$)/i.exec(text);
     if (m) return tidy(m[1]!);
   }
   return null;

@@ -17,6 +17,7 @@ import { toDateKey } from "@pennyfield/dates";
 import { collapseThen } from "@pennyfield/motion";
 import { sql } from "drizzle-orm";
 
+import { offerSameName } from "./same-name";
 import { inputFromItem, quickActionsFor } from "./quick-edit";
 import { useSelection } from "./selection-store";
 
@@ -179,7 +180,10 @@ export function useTransactionActions(): TransactionActions {
       choose("Category", [
         ...options.map((c) => ({
           label: c.name,
-          run: () => update(item, { categoryId: c.id }, `Moved to ${c.name}`),
+          run: () => {
+            update(item, { categoryId: c.id }, `Moved to ${c.name}`);
+            offerSameName(db, actions, item, 350);
+          },
         })),
         { label: "Other…", run: () => edit(item.id) },
       ]);

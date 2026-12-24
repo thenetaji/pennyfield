@@ -2,7 +2,8 @@ import * as Updates from "expo-updates";
 
 const RELEASES =
   "https://api.github.com/repos/thenetaji/pennyfield/releases?per_page=30";
-const TAG = /^finance-v(\d+\.\d+\.\d+)$/;
+/** Releases are tagged `v1.2.3`; older ones carried a `finance-` prefix. */
+const TAG = /^(?:finance-)?v(\d+\.\d+\.\d+)$/;
 
 type GitHubRelease = {
   tag_name: string;

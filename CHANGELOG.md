@@ -7,9 +7,13 @@ All notable changes to Pennyfield. The format follows [Keep a Changelog](https:/
 - **Tag groups:** put tags that answer one question into a named group, like who a payment was for or which project it belongs to. A group can allow one tag per entry or several, and can give new entries a starting tag. Manage groups from **Tags**; the tag picker shows one section per group. Nothing is set up by default.
 - **Insights drill-down:** tap a row to go one level down (business or personal, then group, then category), with a breadcrumb to step back up. Any tag group can be the breakdown too.
 - **Split by:** split every row of a breakdown by a second dimension (business or personal, account, or a tag group) to see, for example, how each category divides between the tags of a group.
+- **Change them all:** rename an entry, or change its category or tags, and Pennyfield offers the same change for every other entry with that name, with Undo. Bank messages use your name from then on.
+- **Faster entry:** the note sits right under the name, with your earlier notes for that shop one tap away. A name you've used before fills its category and tags. Save sits above the keyboard.
 - **Saved views:** save the current breakdown, drill-down, split and filters, and open it again from the top of the breakdown card.
 
 ### Fixed
+- **Update check:** About now finds new Pennyfield releases again. It was still looking for the old release names.
+- **Bank messages:** a Shortcut now fills the amount even when the message isn't URL encoded or holds a web address. Indian Bank, IPPB and Airtel Payments Bank alerts are read, the account is found by bank name, and UPI names no longer carry the part after @.
 - **Insights, business or personal:** the breakdown now follows an entry's own business or personal choice, like Home already did, instead of only its category's.
 
 ## [0.10.5] - 2026-12-19

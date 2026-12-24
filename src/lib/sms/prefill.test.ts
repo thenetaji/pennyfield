@@ -28,6 +28,12 @@ describe("bank message prefill", () => {
       amount: "129950", kind: "expense", memo: message,
     });
   });
+  it("finds the account by bank name when its name has no number", () => {
+    expect(bankSmsPrefill("Rs 80 debited from Kotak Bank AC X1234", [account("cash", "Cash", "INR"), account("kotak", "Kotak", "INR")]).accountId).toBe("kotak");
+  });
+  it("uses the name the user gave this shop", () => {
+    expect(bankSmsPrefill(sms, [account("a", "Bank", "INR")], null, { coffee: "Coffee House" })).toMatchObject({ title: "Coffee House", bankName: "Coffee" });
+  });
   it("preserves unreadable text as a note without an amount", () => {
     expect(bankSmsPrefill("Unknown message", [])).toEqual({ memo: "Unknown message" });
   });

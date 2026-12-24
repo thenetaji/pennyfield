@@ -12,6 +12,7 @@ import * as investments from "@/db/repos/investments";
 import * as maintenance from "@/db/repos/maintenance";
 import * as people from "@/db/repos/people";
 import * as recurring from "@/db/repos/recurring";
+import * as sameName from "@/db/repos/sameName";
 import * as settings from "@/db/repos/settings";
 import * as tags from "@/db/repos/tags";
 import * as transactions from "@/db/repos/transactions";
@@ -108,6 +109,11 @@ export function createActions(db: Db) {
       update: write(funding.updateWithFunding),
       delete: write(transactions.deleteTransaction),
       restore: write(funding.restoreWithFunding),
+    },
+    sameName: {
+      apply: write(sameName.applySameName),
+      undo: write(sameName.undoSameName),
+      remember: write(sameName.rememberName),
     },
     funding: {
       backfill: write(funding.backfillTopUps),

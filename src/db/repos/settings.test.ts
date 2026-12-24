@@ -23,6 +23,7 @@ describe("settings", () => {
       [
         "display_currency",
         "theme",
+        "title_aliases",
         "palette",
         "category_colors",
         "accent",

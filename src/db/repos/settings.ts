@@ -138,6 +138,8 @@ export interface SettingsMap {
   add_favourites: AddFavourite[];
   /** Keys of automatic suggestions the user dismissed. */
   add_favourites_hidden: string[];
+  /** Names bank alerts use, normalised, to the name the user gave them. */
+  title_aliases: Record<string, string>;
   /** Account that holds money put into investments; created with the first investment. */
   investments_account_id: string | null;
   /** Main account that tops up the funded accounts; null turns automatic top-ups off. */
@@ -208,6 +210,7 @@ export const DEFAULT_SETTINGS: Readonly<SettingsMap> = {
   balance_checked_at: null,
   add_favourites: [],
   add_favourites_hidden: [],
+  title_aliases: {},
   investments_account_id: null,
   funding_main_account_id: null,
   funded_accounts: [],
@@ -278,6 +281,10 @@ function decode<K extends SettingKey>(
       (!Array.isArray(value) || value.some((v) => typeof v !== "string"))
     )
       return DEFAULT_SETTINGS[key];
+    if (key === "title_aliases")
+      return (typeof value === "object" && value !== null && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).filter(([, name]) => typeof name === "string"))
+        : {}) as SettingsMap[K];
     if (key === "add_favourites_hidden")
       return (Array.isArray(value) ? value.filter((item) => typeof item === "string") : []) as SettingsMap[K];
     if (key === "add_favourites")

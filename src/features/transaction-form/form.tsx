@@ -35,6 +35,7 @@ import {
   useRecentMemos,
   useRecurringRule,
   useSettings,
+  useFrequentTitles,
   useTagGroups,
   useTags,
   usePayeeAmounts,
@@ -44,6 +45,8 @@ import {
   useTransaction,
 } from "@/data/hooks";
 import { defaultTags } from "@/features/tags/model";
+import { useDb } from "@/db/context";
+import { knownName } from "@/db/repos/sameName";
 import { ValidationError } from "@/db/errors";
 import { normalizeTitle } from "@/db/repos/titleMemory";
 import type { TitleMemoryRow } from "@/db/schema";
@@ -99,6 +102,7 @@ import {
 } from "@/features/transaction-form/menu-chip";
 import { SplitList } from "@/features/transaction-form/split-list";
 import { selectDraft, useDraftStore } from "@/features/transaction-form/store";
+import { offerSameName } from "@/features/transactions/same-name";
 import { sumItems } from "@/features/transactions/day-groups";
 import { useMoneyContext } from "@/features/transactions/use-money-context";
 import {
@@ -132,6 +136,8 @@ export type FormParams = {
   /** Quick-add prefill for lending and split bills. */
   personId?: string;
   memo?: string;
+  /** The name a bank alert used, so a name typed over it is used next time. */
+  bankName?: string;
   dev?: string;
 };
 
@@ -166,6 +172,7 @@ function TransactionForm({
   const { inset: keyboardInset, visible: keyboardVisible } = useKeyboardState();
   const { colors } = useTokens();
   const actions = useActions();
+  const db = useDb();
   const settings = useSettings();
   const accountsAll = useAccounts({ includeArchived: true });
   const categoriesAll = useCategories();
@@ -244,6 +251,13 @@ function TransactionForm({
         (!params.currency || account?.currency === params.currency)
       )
         draft.amount = minor;
+    }
+    // A name used before, e.g. from a bank alert, brings its category and tags.
+    if (!source && !rule && !draft.categoryId && draft.title && (draft.kind === "expense" || draft.kind === "income")) {
+      const known = knownName(db, draft.title, draft.kind);
+      if (known && categoriesAll.some((c) => c.id === known.categoryId && c.kind === draft.kind))
+        draft.categoryId = known.categoryId;
+      if (known) draft.tagIds = [...new Set([...draft.tagIds, ...known.tagIds])];
     }
     if (!source && !rule && params.date)
       draft.occurredAt = keyToLocalMs(params.date);
@@ -359,7 +373,6 @@ function TransactionForm({
   const [detailsOpen, setDetailsOpen] = React.useState(() => {
     const current = get();
     return !!(
-      current.memo ||
       current.receipts.length ||
       current.repeat ||
       linkedRule
@@ -502,9 +515,12 @@ function TransactionForm({
           source?.attachments.map((a) => a.id) ?? [],
         );
         saveReceipts(transactionId, add, remove);
+        if (source) offerSameName(db, actions, source, 600);
       } else {
         const created = actions.transactions.create(input);
         saveReceipts(created.id, d.receipts, []);
+        if (params.bankName && d.title.trim() && normalizeTitle(d.title) !== normalizeTitle(params.bankName))
+          actions.sameName.remember(params.bankName, d.title);
         const intoPocket =
           d.kind === "transfer" &&
           settings.pockets.some((p) => p.accountId === d.transferAccountId);
@@ -727,6 +743,32 @@ function TransactionForm({
     router.push("/transaction/category");
   };
 
+  // Category and tags filled from the name; they go away again if the name stops matching.
+  const filled = React.useRef<{ categoryId: string | null; tagIds: string[] }>({ categoryId: null, tagIds: [] });
+  const fillFromName = (title: string) => {
+    const s = get();
+    if (mode !== "new" || s.splits || (s.kind !== "expense" && s.kind !== "income")) return;
+    const was = filled.current;
+    const known = knownName(db, title, s.kind);
+    const patch: Partial<Draft> = {};
+    let categoryId: string | null = null;
+    if (!s.categoryId || s.categoryId === was.categoryId) {
+      categoryId = categoriesAll.some((c) => c.id === known?.categoryId && c.kind === s.kind)
+        ? (known?.categoryId ?? null)
+        : null;
+      if (categoryId !== s.categoryId) patch.categoryId = categoryId;
+    }
+    const own = s.tagIds.filter((id) => !was.tagIds.includes(id));
+    const tagIds = (known?.tagIds ?? []).filter((id) => !own.includes(id));
+    if (tagIds.length > 0 || own.length !== s.tagIds.length) patch.tagIds = [...own, ...tagIds];
+    filled.current = { categoryId, tagIds };
+    if (Object.keys(patch).length > 0) s.patch(patch);
+  };
+  const changeTitle = (title: string) => {
+    get().patch({ title });
+    fillFromName(title);
+  };
+
   const applySuggestion = (row: TitleMemoryRow) => {
     const s = get();
     const patch: Partial<Draft> = {
@@ -738,6 +780,7 @@ function TransactionForm({
       categoriesAll.some((c) => c.id === row.categoryId && c.kind === s.kind);
     if (!s.splits && fits) patch.categoryId = row.categoryId;
     s.patch(patch);
+    fillFromName(row.title);
     const switchTo =
       row.accountId &&
       row.accountId !== s.accountId &&
@@ -766,9 +809,16 @@ function TransactionForm({
   const recents = useRecentCategories(recentKind);
   const kindCategories = categoriesAll.filter((c) => c.kind === recentKind);
   const titleNorm = normalizeTitle(draft.title);
-  const suggestions = useTitleSuggestions(draft.title, recentKind).filter(
-    (row) => row.titleNorm !== titleNorm,
-  );
+  const typedSuggestions = useTitleSuggestions(draft.title, recentKind);
+  const frequent = useFrequentTitles(6);
+  // Before anything is typed, the names used most are one tap away.
+  const suggestions = (
+    titleNorm
+      ? typedSuggestions
+      : inputFocus === "title" && recentKind === "expense"
+        ? frequent
+        : []
+  ).filter((row) => row.titleNorm !== titleNorm);
   const memoSuggestions = useRecentMemos(
     inputFocus === "memo" ? draft.title : "",
     inputFocus === "memo" ? draft.memo : "\u0000",
@@ -865,7 +915,6 @@ function TransactionForm({
   };
   const cardBorder = { borderWidth: 1, borderColor: colors.border };
   const detailSummary = [
-    draft.memo.trim() ? "Note" : null,
     draft.receipts.length
       ? `${draft.receipts.length} ${draft.receipts.length === 1 ? "receipt" : "receipts"}`
       : null,
@@ -1090,12 +1139,13 @@ function TransactionForm({
                 ref={titleInput}
                 variant="inline"
                 value={draft.title}
-                onChangeText={(title) => get().patch({ title })}
+                onChangeText={changeTitle}
                 placeholder="Merchant or description"
                 accessibilityLabel="Title"
                 autoCapitalize="sentences"
-                returnKeyType="done"
-                onSubmitEditing={showDone}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => memoInput.current?.focus()}
                 onFocus={() => setInputFocus("title")}
                 onBlur={() =>
                   setInputFocus((cur) => (cur === "title" ? null : cur))
@@ -1131,6 +1181,45 @@ function TransactionForm({
                     ))}
                   </ScrollView>
                 </View>
+              ) : null}
+              <Hairline />
+              <Input
+                ref={memoInput}
+                variant="inline"
+                value={draft.memo}
+                onChangeText={(memo) => get().patch({ memo })}
+                placeholder="Note (optional)"
+                accessibilityLabel="Note"
+                multiline
+                numberOfLines={1}
+                autoCapitalize="sentences"
+                returnKeyType="done"
+                submitBehavior="blurAndSubmit"
+                onSubmitEditing={showDone}
+                onFocus={() => setInputFocus("memo")}
+                onBlur={() =>
+                  setInputFocus((cur) => (cur === "memo" ? null : cur))
+                }
+                onContentSizeChange={revealInput}
+                inputAccessoryViewID={ACCESSORY_ID}
+                className="max-h-[120px] min-h-12 px-4 py-3"
+              />
+              {inputFocus === "memo" && memoSuggestions.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerClassName="items-center gap-2 px-4 pb-3"
+                >
+                  {memoSuggestions.map((memo) => (
+                    <FormChip
+                      key={memo}
+                      label={memo}
+                      onPress={() => get().patch({ memo })}
+                      accessibilityLabel={`Use note ${memo}`}
+                    />
+                  ))}
+                </ScrollView>
               ) : null}
               <Hairline />
 
@@ -1309,7 +1398,6 @@ function TransactionForm({
                 }
                 accessibilityState={{ expanded: detailsOpen }}
                 onPress={() => {
-                  if (detailsOpen && inputFocus === "memo") Keyboard.dismiss();
                   setDetailsOpen((open) => !open);
                 }}
                 className="min-h-12 flex-row items-center gap-3 px-4 py-3"
@@ -1384,42 +1472,6 @@ function TransactionForm({
                       />
                     ) : null}
                   </View>
-                  <Hairline />
-                  <Input
-                    ref={memoInput}
-                    variant="inline"
-                    value={draft.memo}
-                    onChangeText={(memo) => get().patch({ memo })}
-                    placeholder="Note (optional)"
-                    accessibilityLabel="Note"
-                    multiline
-                    numberOfLines={1}
-                    autoCapitalize="sentences"
-                    onFocus={() => setInputFocus("memo")}
-                    onBlur={() =>
-                      setInputFocus((cur) => (cur === "memo" ? null : cur))
-                    }
-                    onContentSizeChange={revealInput}
-                    inputAccessoryViewID={ACCESSORY_ID}
-                    className="max-h-[120px] min-h-12 px-4 py-3"
-                  />
-                  {inputFocus === "memo" && memoSuggestions.length > 0 ? (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      keyboardShouldPersistTaps="handled"
-                      contentContainerClassName="items-center gap-2 px-4 pb-3"
-                    >
-                      {memoSuggestions.map((memo) => (
-                        <FormChip
-                          key={memo}
-                          label={memo}
-                          onPress={() => get().patch({ memo })}
-                          accessibilityLabel={`Use memo ${memo}`}
-                        />
-                      ))}
-                    </ScrollView>
-                  ) : null}
                   {draft.receipts.length > 0 ? (
                     <>
                       <Hairline />
@@ -1479,13 +1531,23 @@ function TransactionForm({
         <InputAccessoryView nativeID={ACCESSORY_ID}>
           <View className="h-11 flex-row items-center justify-end border-t border-border bg-surface px-2">
             <Button
-              variant="barPrimary"
+              variant="barSecondary"
               size="sm"
               onPress={showDone}
               accessibilityLabel="Done"
             >
-              <Text variant="headline">Done</Text>
+              <Text variant="body">Done</Text>
             </Button>
+            {isSaveDisabled(block) ? null : (
+              <Button
+                variant="barPrimary"
+                size="sm"
+                onPress={submit}
+                accessibilityLabel="Save transaction"
+              >
+                <Text variant="headline">Save</Text>
+              </Button>
+            )}
           </View>
         </InputAccessoryView>
       ) : null}

@@ -8,9 +8,9 @@ import { useAccounts } from "@/data/hooks";
 const LINK = "cadence://sms/";
 const STEPS = [
   "In Shortcuts, create a Message automation for your bank’s sender.",
-  'Use “debited” as the message filter and choose Run Immediately.',
+  "Set Message Contains to a word your bank uses, such as “Sent Rs” or “debited”, and choose Run Immediately.",
   "Use URL Encode on the message once in Shortcuts. Append that result to the link below, then use Open URLs.",
-  'Create another automation for “credited” messages.',
+  "Create another automation for money received, such as “Received Rs” or “credited”.",
 ];
 
 export default function SmsSettings() {
